@@ -1,0 +1,141 @@
+<div class="cp-root" id="cpApp">
+  <div class="cp-stage" id="cpStage">
+    <img class="cp-stage-bg cp-hidden" id="cpStageBg" alt="">
+    <canvas class="cp-stage-fallback" id="cpStageCanvas" width="1200" height="420" aria-hidden="true"></canvas>
+    <div class="cp-stage-shade"></div>
+    <div class="cp-stage-top">
+      <span class="cp-badge" id="cpDateBadge">April 1, 1849</span>
+      <span>
+        <button class="cp-btn small ghost" id="cpRegenBtn" onclick="CPGame.regenerateScene()">Regenerate scene</button>
+        <button class="cp-btn small ghost" id="cpSaveSceneBtn" onclick="CPGame.saveScene()">Save scene</button>
+      </span>
+    </div>
+    <div class="cp-stage-title">
+      <h1><span class="cp-logo-c">C<span class="cp-logo-wv">WEST VIRGINIA</span><svg class="cp-logo-tick" viewBox="0 0 104 80" aria-hidden="true"><path class="cp-trail cp-trail-a" d="M4 56 C 34 66, 58 48, 94 10"></path><path class="cp-trail cp-trail-b" d="M6 66 C 36 76, 62 58, 98 20"></path></svg></span>ALIFORNIA PATH</h1>
+      <p id="cpStageSub">From the Kanawha River in West Virginia to California &middot; 1849</p>
+    </div>
+    <div class="cp-progress">
+      <div id="cpProgressText">Kanawha Valley, West Virginia &mdash; 0 of 2,560 miles</div>
+      <div class="cp-track"><div class="cp-fill" id="cpProgressFill"></div></div>
+      <div id="cpNextText">Next: Kanawha River, 20 miles</div>
+    </div>
+  </div>
+
+  <div class="cp-settings" id="cpSettingsBar">
+    <div class="cp-settings-row">
+      <b>AI &amp; Scenes:</b>
+      <label><input type="checkbox" id="cpSetAutoScene" checked onchange="CPGame.setSetting('autoScene', this.checked)"> Auto-generate scenes</label>
+      <label><input type="checkbox" id="cpSetPreload" checked onchange="CPGame.setSetting('preload', this.checked)"> Preload next landmark</label>
+      <label><input type="checkbox" id="cpSetAiSearch" checked onchange="CPGame.setSetting('aiSearch', this.checked)"> Real AI search answers</label>
+      <label><input type="checkbox" id="cpSetAiImages" checked onchange="CPGame.setSetting('aiImages', this.checked)"> Real AI search images</label>
+      <span class="cp-settings-status" id="cpPreloadStatus"></span>
+    </div>
+    <div class="cp-settings-row">
+      <label for="cpSceneAskInput"><b>Ask for a scene:</b></label>
+      <input class="cp-input cp-scene-ask" id="cpSceneAskInput" type="text" maxlength="160" placeholder="e.g. sunset over the Kanawha River ferry crossing">
+      <button class="cp-btn small" onclick="CPGame.regenFromQuestion()">Regenerate image from my question</button>
+      <span class="cp-settings-status" id="cpSceneAskOut">Your question is checked by the family-safe filter before any image is generated.</span>
+    </div>
+  </div>
+
+  <!-- SETUP -->
+  <section class="cp-panel" id="cpSetupPanel">
+    <h2>Outfit Your Wagon</h2>
+    <p>Choose who leads the wagon, name your party, then stock up at the general store in the Kanawha Valley (western Virginia — today West Virginia). From there the trail follows the Kanawha River down to the Ohio, west through Cincinnati and St. Louis, and joins the main California Trail at Independence. Horses pull the wagon &mdash; rest them, feed them well, and trade at towns and forts along the trail.</p>
+    <div id="cpRoleList"></div>
+    <div class="cp-output"><b>TL;DR — How to play:</b> pick a role, name your party, buy <b>4+ horses</b>, plenty of food, clothing and spare wheel/axle/tongue — then <b>Travel</b> daily, <b>Rest</b> tired horses, cross rivers carefully, trade at forts, and reach Sutter's Fort (2,560 miles). Ask the Scout or Wikipedia anything, anytime. Fallen travelers rest in <b>Trail Graves</b>, random <b>mile-marker plaques</b> pop up with war and famous-dead history, and <b>3 hidden Oregon Trail Easter eggs</b> hint at classic Oregon milestones between here and California — find them all with the Oregon Eggs button.</div>
+    <h3>Your party</h3>
+    <div class="cp-row2" id="cpPartyInputs"></div>
+    <p class="cp-note">The leader is the first person listed.</p>
+    <div class="cp-actions">
+      <button class="cp-btn primary" id="cpToShopBtn" onclick="CPGame.toShop()">Go to the General Store</button>
+      <button class="cp-btn ghost" onclick="CPGame.loadSave()">Continue saved journey</button>
+    </div>
+    <div class="cp-output" id="cpSetupMsg"></div>
+  </section>
+
+  <!-- SHOP -->
+  <section class="cp-panel cp-hidden" id="cpShopPanel">
+    <h2 id="cpShopTitle">General Store &mdash; Kanawha Valley</h2>
+    <div id="cpShopBody"></div>
+    <div id="cpShopFoot"></div>
+  </section>
+
+  <div class="cp-grid" id="cpMainGrid" hidden>
+    <div>
+      <section class="cp-panel">
+        <h2>Wagon Status</h2>
+        <div id="cpStatusBody"></div>
+      </section>
+      <section class="cp-panel">
+        <h2>Trail</h2>
+        <div class="cp-row2">
+          <div>
+            <label class="cp-label" for="cpPaceSel">TRAVEL PACE</label>
+            <select class="cp-select" id="cpPaceSel" onchange="CPGame.setPace(this.value)">
+              <option value="relaxing">Relaxing (slow, easy on horses)</option>
+              <option value="steady" selected>Steady</option>
+              <option value="strenuous">Strenuous (fast, hard on horses)</option>
+            </select>
+          </div>
+          <div>
+            <label class="cp-label" for="cpRationSel">RATIONS</label>
+            <select class="cp-select" id="cpRationSel" onchange="CPGame.setRations(this.value)">
+              <option value="meager">Meager (3 &times; less food, hungrier party)</option>
+              <option value="filling" selected>Filling</option>
+              <option value="generous">Generous (best health, eats fast)</option>
+            </select>
+          </div>
+        </div>
+        <div class="cp-actions" style="margin-top:10px" id="cpActionBtns"></div>
+        <div id="cpLog" class="cp-log" aria-live="polite"></div>
+        <div class="cp-actions" style="margin-top:8px">
+          <button class="cp-btn small ghost" onclick="CPGame.saveGame()">Save journey</button>
+          <button class="cp-btn small ghost" onclick="CPGame.confirmRestart()">Start over</button>
+        </div>
+      </section>
+      <section class="cp-panel" id="cpHuntPanel">
+        <h2>Hunting &amp; Foraging</h2>
+        <div id="cpHuntBody"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="cp-panel">
+        <h2>AI Trail Scout</h2>
+        <p class="cp-small">Ask for survival advice based on your live wagon: miles left, food, horses, health and where you are on the trail.</p>
+        <label class="cp-label" for="cpScoutInput">YOUR QUESTION</label>
+        <textarea class="cp-textarea cp-input" id="cpScoutInput" placeholder="e.g. Is the Kanawha River crossing safe today? How many days of food do I have?" maxlength="400"></textarea>
+        <div class="cp-actions" style="margin-top:6px">
+          <button class="cp-btn primary" id="cpScoutBtn" onclick="CPGame.askScout()">Ask the Scout</button>
+          <button class="cp-btn ghost" onclick="CPGame.askScout('What should I do next?')">Advice for right now</button>
+        </div>
+        <div class="cp-output" id="cpScoutOut"></div>
+      </section>
+
+      <section class="cp-panel">
+        <h2>Trail History (Wikipedia)</h2>
+        <p class="cp-small">Look up any landmark, river, fort or piece of 1840s gear. Summaries come from Wikipedia.</p>
+        <label class="cp-label" for="cpWikiInput">TOPIC OR QUESTION</label>
+        <input class="cp-input" id="cpWikiInput" type="text" placeholder="e.g. Kanawha River, Kanawha Valley salt works, Chimney Rock" maxlength="120">
+        <div class="cp-actions" style="margin-top:6px">
+          <button class="cp-btn" onclick="CPGame.askWiki()">Look it up</button>
+        </div>
+        <div class="cp-actions">
+          <span class="cp-small">Start here:</span>
+          <button class="cp-btn small ghost" onclick="CPGame.wikiTopic('Kanawha River')">Kanawha River</button>
+          <button class="cp-btn small ghost" onclick="CPGame.wikiTopic('Kanawha Valley')">Kanawha Valley</button>
+          <button class="cp-btn small ghost" onclick="CPGame.wikiTopic('Point Pleasant West Virginia')">Point Pleasant</button>
+        </div>
+        <p class="cp-note">Your question is sent to Wikipedia (en.wikipedia.org) to find the article.</p>
+        <div class="cp-output" id="cpWikiOut"></div>
+        <div class="cp-actions cp-hidden" id="cpWikiFollowWrap">
+          <button class="cp-btn small ghost" onclick="CPGame.askScoutAboutWiki()">Ask the Scout about this article</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="cpModalRoot"></div>
+  <p class="cp-note cp-center" id="cpFooter"></p>
+</div>

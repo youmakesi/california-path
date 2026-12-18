@@ -1,0 +1,10 @@
+$meta
+  title = California Path
+  shortTitle = California Path
+  description = A California Trail pioneer survival game starting in the Kanawha Valley of West Virginia. Buy and care for horses, stock your wagon, cross the Kanawha and Ohio rivers, ford the plains and mountains, and reach California. Ask the AI Trail Scout and look up trail history on Wikipedia.
+  tags = california trail, oregon trail, pioneer, wagon, horses, survival game, history
+
+generateText = {import:ai-text-plugin}
+generateImage = {import:text-to-image-plugin}
+
+
