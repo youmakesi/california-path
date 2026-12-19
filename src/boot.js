@@ -4,7 +4,7 @@
    (youmakesi.github.io/california-path/) and inside the Perchance loader. */
 (function () {
   "use strict";
-  var VERSION = "20261219af";
+  var VERSION = "20261219ag";
   window.CAL_VERSION = VERSION;
 
   var scriptEl = document.currentScript;

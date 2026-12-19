@@ -2615,8 +2615,10 @@
   function init() {
     renderRoles();
     applySettingsUI();
-    $("calPaceSel").onchange = function () { S.pace = this.value; renderStatus(); };
-    $("calRationSel").onchange = function () { S.rations = this.value; renderStatus(); };
+    var paceSel = $("calPaceSel");
+    if (paceSel) paceSel.onchange = function () { S.pace = this.value; renderStatus(); };
+    var rationSel = $("calRationSel");
+    if (rationSel) rationSel.onchange = function () { S.rations = this.value; renderStatus(); };
     var foot = $("calFooter");
     if (foot) foot.textContent = "California Path v" + VERSION + " · Horses, not oxen · AI questions are checked by the family-safe filter before sending.";
     paintSceneFor(LANDMARKS[0]);
