@@ -1,6 +1,6 @@
 /* California Path - family-safe input filter.
    Checks free-text user input BEFORE any AI text / AI image / Wikipedia call.
-   Plain script: exposes window.CP_SAFETY (also module.exports for tests). */
+   Plain script: exposes window.CAL_SAFETY (also module.exports for tests). */
 (function (global) {
   "use strict";
 
@@ -23,7 +23,7 @@
     "tranny", "dyke", "kike", "spic", "chink",
     "hitler", "nazi", "nazis",
     "bomb making", "how to kill", "how to murder", "murder someone",
-    "child porn", "cp", "loli", "lolicon", "shota", "underage"
+    "child porn", "cal", "loli", "lolicon", "shota", "underage"
   ];
 
   function normalize(text) {
@@ -77,6 +77,6 @@
   }
 
   var api = { BANNED: BANNED.slice(), check: check, normalize: normalize, isSafe: function (t) { return check(t).ok; } };
-  global.CP_SAFETY = api;
+  global.CAL_SAFETY = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : this);

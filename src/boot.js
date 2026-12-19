@@ -4,14 +4,15 @@
    (youmakesi.github.io/california-path/) and inside the Perchance loader. */
 (function () {
   "use strict";
-  var VERSION = "20261218h";
-  window.CP_VERSION = VERSION;
+  var VERSION = "20261219af";
+  window.CAL_VERSION = VERSION;
 
   var scriptEl = document.currentScript;
   var bootUrl = (scriptEl && scriptEl.src) || "";
   var base = "";
   try { base = bootUrl ? new URL("../", bootUrl).href : ""; } catch (e) { base = ""; }
   if (base && base.charAt(base.length - 1) !== "/") base += "/";
+  window.CAL_ASSET_BASE = base; // game-app resolves src/music/... etc. against this
 
   function asset(rel) { return base + rel; }
   function withV(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + "v=" + VERSION; }
@@ -32,19 +33,19 @@
   }
 
   function boot() {
-    var root = document.getElementById("cp-root");
-    if (!root) { root = document.createElement("div"); root.id = "cp-root"; document.body.appendChild(root); }
+    var root = document.getElementById("cal-root");
+    if (!root) { root = document.createElement("div"); root.id = "cal-root"; document.body.appendChild(root); }
     loadCss("src/css/game.css");
     fetch(withV(asset("src/partials/app.html")))
       .then(function (r) { if (!r.ok) throw new Error("partial " + r.status); return r.text(); })
       .then(function (html) { root.innerHTML = html; return loadScript("src/safety-filter.js"); })
       .then(function () { return loadScript("src/game-app.js"); })
       .then(function () {
-        if (window.CPGame && window.CPGame.init) window.CPGame.init();
-        else throw new Error("CPGame.init missing");
+        if (window.CalGame && window.CalGame.init) window.CalGame.init();
+        else throw new Error("CalGame.init missing");
       })
       .catch(function (err) {
-        root.innerHTML = '<div class="cp-error"><h2>California Path could not load</h2><p>' +
+        root.innerHTML = '<div class="cal-error"><h2>California Path could not load</h2><p>' +
           String(err && err.message || err) + "</p><p>Check your connection and reload the page.</p></div>";
         if (window.console) console.error(err);
       });

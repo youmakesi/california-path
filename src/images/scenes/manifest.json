@@ -1,0 +1,491 @@
+{
+  "version": "20261219af",
+  "count": 69,
+  "totalBytes": 419638,
+  "note": "Pre-loaded offline scene items (no AI). beat0=Approach/dawn, beat1=Arrival/base, beat2=Onward/evening. kanawha-valley beat1 converted from temp-bin PNG in save-v2 (salt furnaces/river scene), independence beat1 from temp-bin PNG in save-v1 (Independence-labelled town scene); all other items rendered from the game's painted scenes.",
+  "items": [
+    {
+      "file": "kanawha-valley-beat0.webp",
+      "slug": "kanawha-valley",
+      "beat": 0,
+      "bytes": 7646,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kanawha-valley-beat1.webp",
+      "slug": "kanawha-valley",
+      "beat": 1,
+      "bytes": 7084,
+      "source": "temp-bin"
+    },
+    {
+      "file": "kanawha-valley-beat2.webp",
+      "slug": "kanawha-valley",
+      "beat": 2,
+      "bytes": 6548,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kanawha-river-beat0.webp",
+      "slug": "kanawha-river",
+      "beat": 0,
+      "bytes": 7166,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kanawha-river-beat1.webp",
+      "slug": "kanawha-river",
+      "beat": 1,
+      "bytes": 7516,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kanawha-river-beat2.webp",
+      "slug": "kanawha-river",
+      "beat": 2,
+      "bytes": 6222,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "point-pleasant-beat0.webp",
+      "slug": "point-pleasant",
+      "beat": 0,
+      "bytes": 6952,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "point-pleasant-beat1.webp",
+      "slug": "point-pleasant",
+      "beat": 1,
+      "bytes": 7366,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "point-pleasant-beat2.webp",
+      "slug": "point-pleasant",
+      "beat": 2,
+      "bytes": 6006,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "cincinnati-beat0.webp",
+      "slug": "cincinnati",
+      "beat": 0,
+      "bytes": 5216,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "cincinnati-beat1.webp",
+      "slug": "cincinnati",
+      "beat": 1,
+      "bytes": 5568,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "cincinnati-beat2.webp",
+      "slug": "cincinnati",
+      "beat": 2,
+      "bytes": 4642,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "wabash-river-beat0.webp",
+      "slug": "wabash-river",
+      "beat": 0,
+      "bytes": 5252,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "wabash-river-beat1.webp",
+      "slug": "wabash-river",
+      "beat": 1,
+      "bytes": 5586,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "wabash-river-beat2.webp",
+      "slug": "wabash-river",
+      "beat": 2,
+      "bytes": 4492,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "illinois-prairie-beat0.webp",
+      "slug": "illinois-prairie",
+      "beat": 0,
+      "bytes": 3792,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "illinois-prairie-beat1.webp",
+      "slug": "illinois-prairie",
+      "beat": 1,
+      "bytes": 4110,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "illinois-prairie-beat2.webp",
+      "slug": "illinois-prairie",
+      "beat": 2,
+      "bytes": 3406,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "st-louis-beat0.webp",
+      "slug": "st-louis",
+      "beat": 0,
+      "bytes": 5252,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "st-louis-beat1.webp",
+      "slug": "st-louis",
+      "beat": 1,
+      "bytes": 5586,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "st-louis-beat2.webp",
+      "slug": "st-louis",
+      "beat": 2,
+      "bytes": 4492,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "independence-beat0.webp",
+      "slug": "independence",
+      "beat": 0,
+      "bytes": 5230,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "independence-beat1.webp",
+      "slug": "independence",
+      "beat": 1,
+      "bytes": 7256,
+      "source": "temp-bin"
+    },
+    {
+      "file": "independence-beat2.webp",
+      "slug": "independence",
+      "beat": 2,
+      "bytes": 4604,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kansas-river-beat0.webp",
+      "slug": "kansas-river",
+      "beat": 0,
+      "bytes": 5252,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kansas-river-beat1.webp",
+      "slug": "kansas-river",
+      "beat": 1,
+      "bytes": 5586,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "kansas-river-beat2.webp",
+      "slug": "kansas-river",
+      "beat": 2,
+      "bytes": 4492,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "big-blue-river-beat0.webp",
+      "slug": "big-blue-river",
+      "beat": 0,
+      "bytes": 5252,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "big-blue-river-beat1.webp",
+      "slug": "big-blue-river",
+      "beat": 1,
+      "bytes": 5586,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "big-blue-river-beat2.webp",
+      "slug": "big-blue-river",
+      "beat": 2,
+      "bytes": 4492,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-kearny-beat0.webp",
+      "slug": "fort-kearny",
+      "beat": 0,
+      "bytes": 5204,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-kearny-beat1.webp",
+      "slug": "fort-kearny",
+      "beat": 1,
+      "bytes": 5540,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-kearny-beat2.webp",
+      "slug": "fort-kearny",
+      "beat": 2,
+      "bytes": 4598,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "chimney-rock-beat0.webp",
+      "slug": "chimney-rock",
+      "beat": 0,
+      "bytes": 5424,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "chimney-rock-beat1.webp",
+      "slug": "chimney-rock",
+      "beat": 1,
+      "bytes": 5666,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "chimney-rock-beat2.webp",
+      "slug": "chimney-rock",
+      "beat": 2,
+      "bytes": 4806,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-laramie-beat0.webp",
+      "slug": "fort-laramie",
+      "beat": 0,
+      "bytes": 5250,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-laramie-beat1.webp",
+      "slug": "fort-laramie",
+      "beat": 1,
+      "bytes": 5514,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-laramie-beat2.webp",
+      "slug": "fort-laramie",
+      "beat": 2,
+      "bytes": 4646,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "independence-rock-beat0.webp",
+      "slug": "independence-rock",
+      "beat": 0,
+      "bytes": 6724,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "independence-rock-beat1.webp",
+      "slug": "independence-rock",
+      "beat": 1,
+      "bytes": 7050,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "independence-rock-beat2.webp",
+      "slug": "independence-rock",
+      "beat": 2,
+      "bytes": 5810,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "south-pass-beat0.webp",
+      "slug": "south-pass",
+      "beat": 0,
+      "bytes": 9504,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "south-pass-beat1.webp",
+      "slug": "south-pass",
+      "beat": 1,
+      "bytes": 9854,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "south-pass-beat2.webp",
+      "slug": "south-pass",
+      "beat": 2,
+      "bytes": 8268,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-bridger-beat0.webp",
+      "slug": "fort-bridger",
+      "beat": 0,
+      "bytes": 5370,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-bridger-beat1.webp",
+      "slug": "fort-bridger",
+      "beat": 1,
+      "bytes": 5708,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-bridger-beat2.webp",
+      "slug": "fort-bridger",
+      "beat": 2,
+      "bytes": 4784,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-hall-beat0.webp",
+      "slug": "fort-hall",
+      "beat": 0,
+      "bytes": 5358,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-hall-beat1.webp",
+      "slug": "fort-hall",
+      "beat": 1,
+      "bytes": 5562,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "fort-hall-beat2.webp",
+      "slug": "fort-hall",
+      "beat": 2,
+      "bytes": 4654,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-river-beat0.webp",
+      "slug": "humboldt-river",
+      "beat": 0,
+      "bytes": 5252,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-river-beat1.webp",
+      "slug": "humboldt-river",
+      "beat": 1,
+      "bytes": 5586,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-river-beat2.webp",
+      "slug": "humboldt-river",
+      "beat": 2,
+      "bytes": 4492,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-sink-beat0.webp",
+      "slug": "humboldt-sink",
+      "beat": 0,
+      "bytes": 8332,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-sink-beat1.webp",
+      "slug": "humboldt-sink",
+      "beat": 1,
+      "bytes": 8828,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "humboldt-sink-beat2.webp",
+      "slug": "humboldt-sink",
+      "beat": 2,
+      "bytes": 7096,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "truckee-meadows-beat0.webp",
+      "slug": "truckee-meadows",
+      "beat": 0,
+      "bytes": 8074,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "truckee-meadows-beat1.webp",
+      "slug": "truckee-meadows",
+      "beat": 1,
+      "bytes": 8778,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "truckee-meadows-beat2.webp",
+      "slug": "truckee-meadows",
+      "beat": 2,
+      "bytes": 7066,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sierra-nevada-pass-beat0.webp",
+      "slug": "sierra-nevada-pass",
+      "beat": 0,
+      "bytes": 9140,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sierra-nevada-pass-beat1.webp",
+      "slug": "sierra-nevada-pass",
+      "beat": 1,
+      "bytes": 9620,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sierra-nevada-pass-beat2.webp",
+      "slug": "sierra-nevada-pass",
+      "beat": 2,
+      "bytes": 8020,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sutters-fort-beat0.webp",
+      "slug": "sutters-fort",
+      "beat": 0,
+      "bytes": 5184,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sutters-fort-beat1.webp",
+      "slug": "sutters-fort",
+      "beat": 1,
+      "bytes": 5450,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "sutters-fort-beat2.webp",
+      "slug": "sutters-fort",
+      "beat": 2,
+      "bytes": 4566,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "graves-beat0.webp",
+      "slug": "graves",
+      "beat": 0,
+      "bytes": 7234,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "graves-beat1.webp",
+      "slug": "graves",
+      "beat": 1,
+      "bytes": 7434,
+      "source": "painted-sprite"
+    },
+    {
+      "file": "graves-beat2.webp",
+      "slug": "graves",
+      "beat": 2,
+      "bytes": 6542,
+      "source": "painted-sprite"
+    }
+  ]
+}

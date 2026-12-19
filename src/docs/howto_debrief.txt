@@ -1,0 +1,34 @@
+PROTOCOL howto_debrief — executable rules for debrief files. No prose beyond these rules.
+(Adapted for California Path from the dollz protocol of the same name; the on-page tutorial here is the TL;DR block, not a drawer.)
+
+RULE 1 — DEBRIEF IS THE COMMENT HOME
+1.1. Keep code comments short; long explanations belong in debrief.md, anchored to the symbol they describe.
+1.2. Never delete or alter executable code while documenting. Verify with a clean load plus behavior tests.
+
+RULE 2 — EXACT SYMBOL ANCHORING
+2.1. Reference every code location as filename.js -> functionOrObjectName().
+2.2. Forbid line numbers and markers (L1, L8, line 42, ### L147, etc.).
+2.3. Verify each anchor names a symbol that exists in the file.
+
+RULE 3 — FOUR MANDATORY DEBRIEF SECTIONS
+Organize debrief.md strictly under exactly these headings, in this order:
+## System Overview & Data Flow
+## Architectural Decisions & Origin
+## Rejected Alternatives (Do Not Repeat)
+## Fragile Areas & Next Handoff
+
+RULE 4 — 30 KB ACTIVE FILE CAP
+4.1. Keep debrief.md strictly under 30720 bytes.
+4.2. When new entries would exceed the cap, move older resolved notes into debrief_archive.md.
+4.3. debrief_archive.md holds verbatim retired dumps. Never edit a retired dump.
+
+RULE 5 — MIGRATION DUTY
+5.1. Do not discard deleted/moved documentation silently: migrate each meaningful note's intent into debrief.md under the fitting section with its filename.js -> functionOrObjectName() anchor stating where it lived and why the logic exists.
+5.2. Record failed approaches and reverted experiments only in ## Rejected Alternatives (Do Not Repeat).
+
+RULE 6 — TUTORIAL SOURCE RULE
+6.1. debrief.md is the single source of truth for user-facing behavior.
+6.2. Update the on-page tutorial (partials/app.html -> TL;DR — How to play block in the setup panel) from debrief.md after any behavior change.
+
+RULE 7 — WRAP-UP PROTOCOL
+7.1. On user "Wrap up & debrief" (or "Sync docs & debrief"): (1) live-verify page_refresh clean + setup/shop/hunt smoke check; (2) sync the TL;DR — How to play block; (3) append the verified summary to debrief.md (cap first); (4) rewrite scratch/CURRENT_TASK.md with the verified baseline + next phase.

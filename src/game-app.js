@@ -5,7 +5,7 @@
    and standalone on GitHub Pages (local advisor + procedural painted scenes). */
 (function () {
   "use strict";
-  var VERSION = window.CP_VERSION || "20261218h";
+  var VERSION = window.CAL_VERSION || "20261219af";
   var SAVE_KEY = "california-path-save-v2";
   var SETTINGS_KEY = "california-path-settings-v1";
   var TOTAL_MILES = 2560;
@@ -22,10 +22,10 @@
   } catch (e) { /* defaults */ }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch (e) {} }
   function applySettingsUI() {
-    var map = { autoScene: "cpSetAutoScene", preload: "cpSetPreload", aiSearch: "cpSetAiSearch", aiImages: "cpSetAiImages" };
+    var map = { autoScene: "calSetAutoScene", preload: "calSetPreload", aiSearch: "calSetAiSearch", aiImages: "calSetAiImages" };
     Object.keys(map).forEach(function (k) { var el = document.getElementById(map[k]); if (el) el.checked = !!SETTINGS[k]; });
   }
-  function setPreloadStatus(t) { var el = document.getElementById("cpPreloadStatus"); if (el) el.textContent = t || ""; }
+  function setPreloadStatus(t) { var el = document.getElementById("calPreloadStatus"); if (el) el.textContent = t || ""; }
   function setSetting(key, val) {
     if (!(key in SETTINGS)) return;
     SETTINGS[key] = !!val; saveSettings(); applySettingsUI();
@@ -46,7 +46,7 @@
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
   function money(n) { return "$" + (Math.round(n * 100) / 100).toFixed(2); }
   function safetyCheck(text) {
-    if (window.CP_SAFETY && window.CP_SAFETY.check) return window.CP_SAFETY.check(text);
+    if (window.CAL_SAFETY && window.CAL_SAFETY.check) return window.CAL_SAFETY.check(text);
     return { ok: true }; // safety-filter failed to load: fail open only if script missing entirely is logged
   }
   function aiRoot() { try { return window.root || {}; } catch (e) { return {}; } }
@@ -111,10 +111,11 @@
     generous: { label: "Generous", perPerson: 4, health: 3 }
   };
   var HUNTS = [
-    { id: "rabbit", label: "Rabbit", chance: 0.8, yield: [8, 18], risk: 0 },
-    { id: "deer", label: "Deer", chance: 0.62, yield: [35, 65], risk: 0.03 },
-    { id: "buffalo", label: "Buffalo", chance: 0.42, yield: [90, 170], risk: 0.1 },
-    { id: "bear", label: "Bear", chance: 0.28, yield: [130, 200], risk: 0.22 }
+    { id: "rabbit", label: "Rabbit", chance: 0.8, yield: [2, 4.5], risk: 0 },
+    { id: "deer", label: "Deer", chance: 0.62, yield: [17.5, 32.5], risk: 0.03 },
+    { id: "buffalo", label: "Buffalo", chance: 0.42, yield: [130, 200], risk: 0.1 },
+    { id: "bear", label: "Bear", chance: 0.28, yield: [130, 200], risk: 0.22 },
+    { id: "duck", label: "Duck", chance: 0.7, yield: [1.5, 3], risk: 0 }
   ];
 
   /* Old emigrant families found as trail graves (macabre, tasteful — no gore). */
@@ -289,11 +290,12 @@
       role: "farmer", roleName: "",
       party: [], horses: [],
       food: 0, clothing: 0, wheels: 0, axles: 0, tongues: 0, medicine: 0, supplies: 0,
+      loot: { casing: 0, sulfur: 0, ore: 0 },
       pace: "steady", rations: "filling",
       landmarkIdx: 0, atLandmarkIdx: 0, atRiverIdx: null,
       visited: [0], log: [], weather: "Clear and cool",
       huntedToday: false, sceneGenerating: false, sceneDataUrl: "", sceneCache: {}, _preloading: false, _cutscene: null,
-      shopAt: 0, pendingEvent: null, pendingEgg: null, lastWiki: null, huntMsg: "", graves: [], plaques: [], eggs: [], nextPlaqueAt: 55
+      shopAt: 0, cart: {}, pendingEvent: null, pendingEgg: null, lastWiki: null, huntMsg: "", graves: [], plaques: [], eggs: [], nextPlaqueAt: 55
     };
   }
   S = freshState();
@@ -331,36 +333,36 @@
 
   /* ---------------- Setup ---------------- */
   function renderRoles() {
-    var el = $("cpRoleList"); if (!el) return;
+    var el = $("calRoleList"); if (!el) return;
     el.innerHTML = ROLES.map(function (r, i) {
-      return '<label class="cp-radio-card"><input type="radio" name="cpRole" value="' + r.id + '"' +
-        (r.id === S.role ? " checked" : "") + ' onchange="CPGame.roleChanged()"> <b>' + esc(r.name) + '</b> — ' + money(r.money) +
+      return '<label class="cal-radio-card"><input type="radio" name="calRole" value="' + r.id + '"' +
+        (r.id === S.role ? " checked" : "") + ' onchange="CalGame.roleChanged()"> <b>' + esc(r.name) + '</b> — ' + money(r.money) +
         "<p>" + esc(r.blurb) + "</p></label>";
     }).join("");
-    var pi = $("cpPartyInputs");
+    var pi = $("calPartyInputs");
     if (pi && !pi.children.length) {
       pi.innerHTML = DEFAULT_PARTY.map(function (n, i) {
-        return "<div><label class='cp-label' for='cpParty" + i + "'>" + (i === 0 ? "LEADER" : "TRAVELER " + (i + 1)) +
-          "</label><input class='cp-input' id='cpParty" + i + "' maxlength='24' value='" + esc(n) + "'></div>";
+        return "<div><label class='cal-label' for='calParty" + i + "'>" + (i === 0 ? "LEADER" : "TRAVELER " + (i + 1)) +
+          "</label><input class='cal-input' id='calParty" + i + "' maxlength='24' value='" + esc(n) + "'></div>";
       }).join("");
     }
   }
 
   function toShop() {
-    var roleEl = document.querySelector('input[name="cpRole"]:checked');
+    var roleEl = document.querySelector('input[name="calRole"]:checked');
     S.role = roleEl ? roleEl.value : "farmer";
     var role = ROLES.filter(function (r) { return r.id === S.role; })[0] || ROLES[2];
     S.roleName = role.name; S.money = role.money;
     S.party = DEFAULT_PARTY.map(function (dft, i) {
-      var inp = $("cpParty" + i);
+      var inp = $("calParty" + i);
       var nm = inp && inp.value.trim() ? inp.value.trim() : dft;
       return { name: nm, health: 100, alive: true };
     });
-    $("cpSetupPanel").classList.add("cp-hidden");
-    $("cpShopPanel").classList.remove("cp-hidden");
+    $("calSetupPanel").classList.add("cal-hidden");
+    $("calShopPanel").classList.remove("cal-hidden");
     S.shopAt = 0;
     renderShop(); renderStatus();
-    $("cpShopPanel").scrollIntoView({ behavior: "smooth" });
+    $("calShopPanel").scrollIntoView({ behavior: "smooth" });
   }
 
   /* ---------------- Shop ---------------- */
@@ -407,156 +409,336 @@
     return [];
   }
 
+  /* Cart: Buy/Sell stage items into a cart; nothing is paid or taken until
+     Checkout. Cart is net per item (buys positive, sales negative), priced
+     at the current shop's rates (sales recover 60%). */
+  function cartDelta(id) { return (S.cart && S.cart[id]) || 0; }
+  function cartSet(id, d) { S.cart = S.cart || {}; if (!d) delete S.cart[id]; else S.cart[id] = d; }
+  function cartLines() {
+    var lm = LANDMARKS[S.shopAt] || LANDMARKS[0];
+    return Object.keys(S.cart || {}).map(function (id) {
+      var item = ITEMS.filter(function (x) { return x.id === id; })[0];
+      if (!item) return null;
+      var d = S.cart[id], unit = itemPrice(item, lm);
+      var total = Math.round((d > 0 ? -(d * unit) : (-d) * unit * 0.6) * 100) / 100;
+      return { id: id, item: item, delta: d, unit: unit, total: total };
+    }).filter(function (l) { return l && l.delta; });
+  }
+  function cartTotal() { return cartLines().reduce(function (s, l) { return s + l.total; }, 0); }
   function buyItem(id) {
     var lm = LANDMARKS[S.shopAt];
     var item = ITEMS.filter(function (x) { return x.id === id; })[0];
-    var cost = itemPrice(item, lm) * item.step;
-    if (S.money < cost) { shopMsg("You cannot afford " + money(cost) + " right now."); return; }
-    S.money -= cost; addItem(id, item.step);
-    if (S.started) log("Bought " + item.step + " " + item.label + " for " + money(cost) + " at " + lm.name + ".");
-    renderShop(); renderStatus(); renderActions();
+    if (!item) return;
+    var unit = itemPrice(item, lm);
+    if (S.money + cartTotal() - unit * item.step < 0) { shopMsg("Your cart already stretches past your bankroll — sell something first or clear the cart."); return; }
+    cartSet(id, cartDelta(id) + item.step);
+    renderShop(); renderStatus();
+    shopMsg("Added " + item.step + " " + item.label + " to the cart — checkout to pay.");
   }
   function sellItem(id) {
-    var lm = LANDMARKS[S.shopAt];
     var item = ITEMS.filter(function (x) { return x.id === id; })[0];
-    if (itemCount(id) < item.step) { shopMsg("You have none to sell."); return; }
-    var gain = itemPrice(item, lm) * item.step * 0.6;
-    var removed = removeItem(id, item.step);
-    S.money += gain;
-    var nm = removed.length ? " (" + removed.map(function (h) { return esc(h.name); }).join(", ") + ")" : "";
-    if (S.started) log("Sold " + item.step + " " + item.label + nm + " for " + money(gain) + ".");
-    renderShop(); renderStatus(); renderActions();
+    if (!item) return;
+    if (itemCount(id) + cartDelta(id) < item.step) { shopMsg("You have none to sell."); return; }
+    cartSet(id, cartDelta(id) - item.step);
+    renderShop(); renderStatus();
+    shopMsg("Staged a sale of " + item.step + " " + item.label + " — checkout to be paid (sales recover 60% of price).");
   }
-  function shopMsg(t) { var e = $("cpShopMsg"); if (e) e.textContent = t; }
+  function clearCart() {
+    S.cart = {};
+    renderShop(); renderStatus();
+    shopMsg("Cart cleared — nothing was bought or sold.");
+  }
+  function checkoutCart() {
+    var lm = LANDMARKS[S.shopAt] || LANDMARKS[0];
+    var lines = cartLines();
+    if (!lines.length) { shopMsg("Your cart is empty — use Add/Sell to stage items first."); return; }
+    var total = cartTotal();
+    if (S.money + total < 0) { shopMsg("Checkout blocked: this cart costs more than your bankroll covers — remove a line or clear the cart."); return; }
+    var parts = [];
+    lines.forEach(function (l) {
+      var names = "";
+      if (l.delta > 0) addItem(l.id, l.delta);
+      else {
+        var removed = removeItem(l.id, -l.delta);
+        if (removed.length) names = " (" + removed.map(function (h) { return esc(h.name); }).join(", ") + ")";
+      }
+      parts.push((l.delta > 0 ? "+" : "") + l.delta + " " + l.item.label + (l.item.unit ? " " + l.item.unit : "") + names);
+    });
+    S.money = Math.round((S.money + total) * 100) / 100;
+    S.cart = {};
+    if (S.started) log("Checked out at " + lm.name + ": " + parts.join(", ") + " (" + money(total) + " net).");
+    renderShop(); renderStatus(); renderActions();
+    shopMsg("Checked out: " + parts.join(", ") + ". Bankroll now " + money(S.money) + ".");
+  }
+  function cartHtml(lm) {
+    var lines = cartLines();
+    if (!lines.length) return "<div class='cal-cart'><b>Cart:</b> <span class='cal-small'>empty — use Add/Sell to stage items, then checkout to pay.</span></div>";
+    var total = cartTotal();
+    var rows = lines.map(function (l) {
+      return "<div class='cal-cart-line'><span>" + (l.delta > 0 ? "Buy " : "Sell ") + Math.abs(l.delta) + (l.item.unit ? " " + l.item.unit : "") + " " + esc(l.item.label) + "</span><span>" + money(l.total) + "</span></div>";
+    }).join("");
+    return "<div class='cal-cart'><b>Cart</b>" + rows +
+      "<div class='cal-cart-line cal-cart-total'><span>Net at checkout</span><span>" + (total < 0 ? "-" : "+") + money(Math.abs(total)) + "</span></div>" +
+      "<p class='cal-small'>Bankroll after checkout: " + money(S.money + total) + (total < 0 ? " (you pay)" : total > 0 ? " (you receive)" : "") + "</p>" +
+      "<div class='cal-actions'><button class='cal-btn small primary' onclick='CalGame.checkoutCart()'>Checkout</button>" +
+      "<button class='cal-btn small ghost' onclick='CalGame.clearCart()'>Clear cart</button></div></div>";
+  }
+  function shopMsg(t) { var e = $("calShopMsg"); if (e) e.textContent = t; }
+  /* Quick-buy supply presets — PREVIEW FIRST, never auto-buy: clicking a
+     preset shows its itemized math in a modal; buying only happens on the
+     modal's confirm button. Plans top up in priority order (horses/food/
+     clothing first) and keep a $10 reserve. */
+  var PRESETS = {
+    lean: { startLabel: "Lean start", desc: "The cheapest way rolling: 2 horses, 200 lb of food, clothing for everyone, one of each spare part, medicine and supplies." },
+    starter: { startLabel: "Recommended outfit", fortLabel: "Standard restock", desc: "A balanced outfit: 4 horses, 400 lb of food, clothing for everyone, one of each spare, medicine and supplies." },
+    full: { startLabel: "Fully stocked", fortLabel: "Fully stocked", desc: "Everything topped up twice over: 6 horses, 800 lb of food, a spare clothing set, double spares, 4 medicine and supplies — as far as your money goes, essentials first." },
+    team: { startLabel: "Horse team", fortLabel: "Fresh team", desc: "Horse power first: 6 horses with strong spares and lighter food stores. Faster rolling, hungrier camp." },
+    restock: { fortLabel: "Restock for the trail", desc: "Trail restock: about 25 days of food, clothing for everyone, at least one of each spare, 3 medicine and 3 supplies." },
+    provisions: { fortLabel: "Food & medicine top-up", desc: "Just the larder: a big food top-up (about 35 days), medicine and supplies — no horses or clothing." }
+  };
+  function presetLabel(name) {
+    var d = PRESETS[name] || {};
+    return S.started ? (d.fortLabel || d.startLabel || name) : (d.startLabel || d.fortLabel || name);
+  }
+  function presetPlan(name) {
+    var partyN = Math.max(1, S.party.length);
+    if (name === "lean") return [["horse", 2], ["food", 200], ["clothing", partyN], ["wheel", 1], ["axle", 1], ["tongue", 1], ["medicine", 1], ["supplies", 1]];
+    if (name === "full") return [["horse", 4], ["food", 400], ["clothing", partyN], ["wheel", 1], ["axle", 1], ["tongue", 1], ["medicine", 2], ["supplies", 2], ["horse", 6], ["food", 800], ["clothing", partyN + 1], ["wheel", 2], ["axle", 2], ["tongue", 2], ["medicine", 4], ["supplies", 4]];
+    if (name === "team") return S.started
+      ? [["horse", 6], ["wheel", 2], ["axle", 2], ["tongue", 2], ["supplies", 2]]
+      : [["horse", 6], ["food", 250], ["clothing", partyN], ["wheel", 1], ["axle", 1], ["tongue", 2], ["medicine", 1], ["supplies", 2]];
+    if (name === "provisions") {
+      var provT = Math.max(400, Math.ceil(dailyFoodUse() * 35 / 25) * 25);
+      return [["food", provT], ["medicine", 4], ["supplies", 4]];
+    }
+    if (name === "restock") {
+      var foodT = Math.max(300, Math.ceil(dailyFoodUse() * 25 / 25) * 25);
+      return [["food", foodT], ["clothing", partyN], ["wheel", 1], ["axle", 1], ["tongue", 1], ["medicine", 3], ["supplies", 3]];
+    }
+    return [["horse", 4], ["food", 400], ["clothing", partyN], ["wheel", 1], ["axle", 1], ["tongue", 1], ["medicine", 2], ["supplies", 2]]; // starter
+  }
+  /* Pure math: what buying this preset would cost/do, without mutating state. */
+  function computePreset(name) {
+    var lm = LANDMARKS[S.shopAt] || LANDMARKS[0];
+    var RESERVE = 10, simMoney = S.money, bought = {}, order = [], spent = 0, partial = false;
+    presetPlan(name).forEach(function (pair) {
+      var id = pair[0], target = pair[1];
+      var item = ITEMS.filter(function (x) { return x.id === id; })[0];
+      if (!item) return;
+      var stepCost = itemPrice(item, lm) * item.step;
+      if (!bought[id]) { bought[id] = 0; order.push(id); }
+      while (itemCount(id) + bought[id] < target && simMoney >= stepCost + RESERVE) {
+        simMoney -= stepCost; bought[id] += item.step; spent += stepCost;
+      }
+      if (itemCount(id) + bought[id] < target) partial = true;
+    });
+    var lines = order.map(function (id) {
+      var item = ITEMS.filter(function (x) { return x.id === id; })[0];
+      var unit = itemPrice(item, lm);
+      return { id: id, item: item, have: itemCount(id), buy: bought[id] || 0, unit: unit, cost: (bought[id] || 0) * unit };
+    });
+    return { name: name, lines: lines, spent: spent, moneyAfter: simMoney, partial: partial, lm: lm };
+  }
+  function previewPreset(name) {
+    var c = computePreset(name);
+    var def = PRESETS[name] || {};
+    var rows = c.lines.map(function (l) {
+      var haveTxt = l.have + (l.item.unit ? " " + l.item.unit : "");
+      var buyTxt = l.buy > 0 ? "+" + l.buy + (l.item.unit ? " " + l.item.unit : "") : "—";
+      return "<tr><td>" + esc(l.item.label) + "</td><td>" + haveTxt + "</td><td>" + buyTxt + "</td><td>" + money(l.unit) + "</td><td>" + money(l.cost) + "</td></tr>";
+    }).join("");
+    var html = "<p>" + esc(def.desc || "") + "</p>" +
+      "<table class='cal-preset-table'><thead><tr><th>Item</th><th>You have</th><th>You'd buy</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<p><b>Total: " + money(c.spent) + "</b> &middot; Bankroll " + money(S.money) + " &rarr; " + money(c.moneyAfter) + " left (keeps a $10 reserve" + (c.partial ? ", so this is a partial buy in priority order" : "") + ") at " + esc(c.lm.name) + ".</p>" +
+      ((S.cart && Object.keys(S.cart).length) ? "<p class='cal-note'>Your cart has staged items — buying this preset clears the cart.</p>" : "") + "<p class='cal-note'>Preview only — nothing has been bought yet. Buy this preset only if the math looks right.</p>";
+    showModal({
+      title: "Preset preview — " + presetLabel(name),
+      html: html,
+      buttons: [
+        { label: "Buy this preset", cls: "primary", action: "buyPreset", arg: name },
+        { label: "Keep shopping", action: "closeModal" }
+      ]
+    });
+  }
+  /* Confirm handler (only from the preview modal): applies computePreset's math. */
+  function buyPreset(name) {
+    var c = computePreset(name);
+    closeModal();
+    c.lines.forEach(function (l) { if (l.buy > 0) addItem(l.id, l.buy); });
+    S.money = c.moneyAfter;
+    S.cart = {};
+    renderShop(); renderStatus(); renderActions();
+    var parts = c.lines.filter(function (l) { return l.buy > 0; }).map(function (l) {
+      return l.buy + " " + l.item.label.toLowerCase() + (l.item.unit ? " " + l.item.unit : "");
+    });
+    var msg = parts.length
+      ? "Preset bought: " + parts.join(", ") + " — " + money(c.spent) + " spent, " + money(S.money) + " left (keeps a $10 reserve)."
+      : "Preset: nothing bought — not enough money above the $10 reserve.";
+    shopMsg(msg);
+    if (S.started) log("Quick preset at " + c.lm.name + ": " + msg);
+  }
 
   function renderShop() {
-    var body = $("cpShopBody"); if (!body) return;
+    var body = $("calShopBody"); if (!body) return;
     var lm = LANDMARKS[S.shopAt] || LANDMARKS[0];
     var pre = !S.started;
-    $("cpShopTitle").textContent = (pre ? "General Store — Kanawha Valley" : "Trading at " + lm.name);
+    $("calShopTitle").textContent = (pre ? "General Store — Kanawha Valley" : "Trading at " + lm.name);
     var rows = ITEMS.map(function (item) {
       var price = itemPrice(item, lm);
       var canSell = !pre && (lm.fort || lm.kind === "town");
-      return '<div class="cp-shop-item"><div><b>' + esc(item.label) + "</b> <span class='cp-price'>" + money(price) +
-        (item.unit ? "/" + item.unit : "") + "</span><br><span class='cp-small'>" + esc(item.desc) + "</span></div>" +
-        "<div><div class='cp-qty'><span>" + itemCount(item.id) + (item.unit ? " " + item.unit + (item.step > 1 ? "" : "s") : "") + "</span></div>" +
-        "<button class='cp-btn small' onclick=\"CPGame.buyItem('" + item.id + "')\">Buy " + item.step + "</button>" +
-        (canSell ? "<button class='cp-btn small ghost' onclick=\"CPGame.sellItem('" + item.id + "')\">Sell " + item.step + "</button>" : "") +
+      return '<div class="cal-shop-item"><div><b>' + esc(item.label) + "</b> <span class='cal-price'>" + money(price) +
+        (item.unit ? "/" + item.unit : "") + "</span><br><span class='cal-small'>" + esc(item.desc) + "</span></div>" +
+        "<div><div class='cal-qty'><span>" + (itemCount(item.id) + cartDelta(item.id)) + (item.unit ? " " + item.unit + (item.step > 1 ? "" : "s") : "") + "</span>" + (cartDelta(item.id) ? "<span class='cal-cart-badge'>" + (cartDelta(item.id) > 0 ? "+" : "") + cartDelta(item.id) + " in cart</span>" : "") + "</div>" +
+        "<button class='cal-btn small' onclick=\"CalGame.buyItem('" + item.id + "')\">Add " + item.step + "</button>" +
+        (canSell ? "<button class='cal-btn small ghost' onclick=\"CalGame.sellItem('" + item.id + "')\">Sell " + item.step + "</button>" : "") +
         "</div></div>";
     }).join("");
-    body.innerHTML = "<p><b>Bankroll: " + money(S.money) + "</b> &middot; Prices at " + esc(lm.name) + " (" + Math.round((lm.price || 1) * 100) + "% of Kanawha Valley prices)" + (S.shopAt === 0 && !S.started ? " — salt-works town: horses and dry goods run 10% cheaper here." : "") + "</p>" + rows +
-      '<div class="cp-output" id="cpShopMsg"></div>';
-    var foot = $("cpShopFoot");
+    var presetBtns = pre
+      ? '<button class="cal-btn small primary" onclick="CalGame.previewPreset(\'starter\')">Recommended outfit</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'lean\')">Lean start</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'full\')">Fully stocked</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'team\')">Horse team</button>'
+      : '<button class="cal-btn small primary" onclick="CalGame.previewPreset(\'restock\')">Restock for the trail</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'provisions\')">Food &amp; medicine top-up</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'full\')">Fully stocked</button>' +
+        '<button class="cal-btn small" onclick="CalGame.previewPreset(\'team\')">Fresh team</button>';
+    var presetRow = '<div class="cal-preset-row"><div class="cal-preset-line"><b class="cal-preset-label">Quick presets (preview first):</b>' + presetBtns + '</div>' +
+      '<span class="cal-note">' + (pre
+        ? "Tap a preset to preview its math — item by item, with your bankroll after — nothing is bought until you confirm. Manual buying below still works."
+        : "Tap a preset to preview its math before buying anything. Manual buying below still works.") + "</span></div>";
+    body.innerHTML = "<p><b>Bankroll: " + money(S.money) + "</b> &middot; Prices at " + esc(lm.name) + " (" + Math.round((lm.price || 1) * 100) + "% of Kanawha Valley prices)" + (S.shopAt === 0 && !S.started ? " — salt-works town: horses and dry goods run 10% cheaper here." : "") + "</p>" + presetRow + cartHtml(lm) + rows +
+      '<div class="cal-output" id="calShopMsg"></div>';
+    var foot = $("calShopFoot");
     if (pre) {
-      foot.innerHTML = '<div class="cp-actions" style="margin-top:12px"><button class="cp-btn primary" onclick="CPGame.beginJourney()">Set Out on the Trail</button>' +
-        '<button class="cp-btn ghost" onclick="CPGame.backToSetup()">Change role / party</button></div>' +
-        '<p class="cp-note">You need at least 2 horses to pull the wagon — 4 to 6 is wiser. Spare wheels, axles and tongues have saved many a journey.</p>';
+      foot.innerHTML = '<div class="cal-actions" style="margin-top:12px"><button class="cal-btn primary" onclick="CalGame.beginJourney()">Set Out on the Trail</button>' +
+        '<button class="cal-btn ghost" onclick="CalGame.backToSetup()">Change role / party</button></div>' +
+        '<p class="cal-note">You need at least 2 horses to pull the wagon — 4 to 6 is wiser. Spare wheels, axles and tongues have saved many a journey.</p>';
     } else {
-      foot.innerHTML = '<div class="cp-actions" style="margin-top:12px"><button class="cp-btn ghost" onclick="CPGame.closeShop()">Close trading</button></div>';
+      foot.innerHTML = '<div class="cal-actions" style="margin-top:12px"><button class="cal-btn ghost" onclick="CalGame.closeShop()">Close trading</button></div>';
     }
   }
   function backToSetup() {
-    $("cpShopPanel").classList.add("cp-hidden");
-    $("cpSetupPanel").classList.remove("cp-hidden");
+    $("calShopPanel").classList.add("cal-hidden");
+    $("calSetupPanel").classList.remove("cal-hidden");
   }
-  function closeShop() { $("cpShopPanel").classList.add("cp-hidden"); var p = $("cpShopPanel"); if (p) p.classList.add("cp-hidden"); }
+  function closeShop() { $("calShopPanel").classList.add("cal-hidden"); var p = $("calShopPanel"); if (p) p.classList.add("cal-hidden"); }
 
   function beginJourney() {
+    if (S.cart && Object.keys(S.cart).length) { shopMsg("Checkout your cart (or clear it) before setting out — staged items are not loaded until checkout."); return; }
     if (aliveHorses().length < 2) { shopMsg("You need at least 2 horses to pull the wagon. Buy more horses first."); return; }
     if (S.food < 50) { shopMsg("That is very little food for " + TOTAL_MILES.toLocaleString("en-US") + " miles. Buy at least 50 lb — more is wiser."); return; }
     S.started = true; S.shopAt = 0; S.atLandmarkIdx = 0;
-    $("cpShopPanel").classList.add("cp-hidden");
-    var grid = $("cpMainGrid"); grid.hidden = false;
-    if ($("cpPaceSel")) $("cpPaceSel").value = S.pace;
-    if ($("cpRationSel")) $("cpRationSel").value = S.rations;
+    $("calShopPanel").classList.add("cal-hidden");
+    var grid = $("calMainGrid"); grid.hidden = false;
+    if ($("calPaceSel")) $("calPaceSel").value = S.pace;
+    if ($("calRationSel")) $("calRationSel").value = S.rations;
     log("The wagon creaks out of the Kanawha Valley. " + aliveHorses().length + " horses, " + aliveParty().length + " travelers, and California " + TOTAL_MILES.toLocaleString("en-US") + " miles west. Good luck, " + esc(S.party[0].name) + "!", "good");
     var nx0 = nextLandmark();
     log("First crossing ahead: " + (nx0 ? nx0.name + ", " + Math.round(nx0.miles - S.miles) + " miles" : "") + ". Follow the Kanawha down to the Ohio, then west to join the main trail at Independence. Scout says: keep the horses rested and the food stretching.");
+    rollDailyLoot(); // day-1 scavenged finds
     renderAll();
     paintOrGenerateScene(LANDMARKS[0]); // auto-generated opening scene; preloads Kanawha River next
-    $("cpMainGrid").scrollIntoView({ behavior: "smooth" });
+    $("calMainGrid").scrollIntoView({ behavior: "smooth" });
   }
 
   /* ---------------- Rendering ---------------- */
   function bar(v) {
-    var cls = v < 30 ? "cp-bar low" : (v < 60 ? "cp-bar mid" : "cp-bar");
+    var cls = v < 30 ? "cal-bar low" : (v < 60 ? "cal-bar mid" : "cal-bar");
     return '<div class="' + cls + '"><div style="width:' + clamp(Math.round(v), 0, 100) + '%"></div></div>';
   }
   function renderStatus() {
-    var el = $("cpStatusBody"); if (!el) return;
+    var el = $("calStatusBody"); if (!el) return;
     if (!S.party.length) { el.innerHTML = "<p>Outfit your wagon to see the party.</p>"; return; }
     var partyHtml = S.party.map(function (p) {
       return "<div style='margin:6px 0'><b>" + esc(p.name) + "</b>" + (p.alive ? "" : " — <i>did not survive the trail</i>") +
         (p.alive ? bar(p.health) : "") + "</div>";
     }).join("");
     var horseHtml = S.horses.filter(function (h) { return h.health > 0; }).map(function (h) {
-      return "<div style='margin:6px 0'><b>" + esc(h.name) + "</b> <span class='cp-small'>health " + Math.round(h.health) + " &middot; wind " + Math.round(h.stamina) + "</span>" + bar((h.health + h.stamina) / 2) + "</div>";
+      return "<div style='margin:6px 0'><b>" + esc(h.name) + "</b> <span class='cal-small'>health " + Math.round(h.health) + " &middot; wind " + Math.round(h.stamina) + "</span>" + bar((h.health + h.stamina) / 2) + "</div>";
     }).join("") || "<p><i>No horses left!</i></p>";
     el.innerHTML =
-      "<div class='cp-kv'>" +
-      "<div class='cp-stat'>Money<b>" + money(S.money) + "</b></div>" +
-      "<div class='cp-stat'>Food<b>" + Math.round(S.food) + " lb</b></div>" +
-      "<div class='cp-stat'>Food lasts<b>" + foodDaysLeft() + " days</b></div>" +
-      "<div class='cp-stat'>Clothing<b>" + S.clothing + " sets</b></div>" +
-      "<div class='cp-stat'>Medicine<b>" + S.medicine + "</b></div>" +
-      "<div class='cp-stat'>Supplies<b>" + S.supplies + "</b></div>" +
-      "<div class='cp-stat'>Spares<b>" + S.wheels + " wheel &middot; " + S.axles + " axle &middot; " + S.tongues + " tongue</b></div>" +
-      "<div class='cp-stat'>Horses<b>" + aliveHorses().length + "</b></div>" +
-      "<div class='cp-stat'>Avg. horse wind<b>" + avgStamina() + "</b></div>" +
+      "<div class='cal-kv'>" +
+      "<div class='cal-stat'>Money<b>" + money(S.money) + "</b></div>" +
+      "<div class='cal-stat'>Food<b>" + Math.round(S.food) + " lb</b></div>" +
+      "<div class='cal-stat'>Food lasts<b>" + foodDaysLeft() + " days</b></div>" +
+      "<div class='cal-stat'>Clothing<b>" + S.clothing + " sets</b></div>" +
+      "<div class='cal-stat'>Medicine<b>" + S.medicine + "</b></div>" +
+      "<div class='cal-stat'>Supplies<b>" + S.supplies + "</b></div>" +
+      "<div class='cal-stat'>Spares<b>" + S.wheels + " wheel &middot; " + S.axles + " axle &middot; " + S.tongues + " tongue</b></div>" +
+      "<div class='cal-stat'>Horses<b>" + aliveHorses().length + "</b></div>" +
+      "<div class='cal-stat'>Avg. horse wind<b>" + avgStamina() + "</b></div>" +
       "</div><h3>Party</h3>" + partyHtml + "<h3>Horses</h3>" + horseHtml +
-      "<p class='cp-small'>Weather today: <b>" + esc(S.weather) + "</b> &middot; Pace: <b>" + PACE[S.pace].label + "</b> &middot; Rations: <b>" + RATIONS[S.rations].label + "</b></p>";
+      "<p class='cal-small'>Weather today: <b>" + esc(S.weather) + "</b> &middot; Pace: <b>" + PACE[S.pace].label + "</b> &middot; Rations: <b>" + RATIONS[S.rations].label + "</b></p>";
   }
   function renderLog() {
-    var el = $("cpLog"); if (!el) return;
+    var el = $("calLog"); if (!el) return;
     el.innerHTML = S.log.slice(-60).map(function (l) {
-      return "<p class='" + esc(l.cls) + "'><span class='cp-day'>Day " + l.day + " — " + esc(l.date) + ":</span> " + l.msg + "</p>";
+      return "<p class='" + esc(l.cls) + "'><span class='cal-day'>Day " + l.day + " — " + esc(l.date) + ":</span> " + l.msg + "</p>";
     }).join("");
     el.scrollTop = el.scrollHeight;
   }
   function renderProgress() {
-    var b = $("cpDateBadge"); if (b) b.textContent = dateStr() + " · Day " + S.day;
-    var t = $("cpProgressText"), f = $("cpProgressFill"), n = $("cpNextText");
+    var b = $("calDateBadge"); if (b) b.textContent = dateStr() + " · Day " + S.day;
+    var t = $("calProgressText"), f = $("calProgressFill"), n = $("calNextText");
     if (t) t.textContent = currentLandmark().name + " — " + Math.round(S.miles) + " of " + TOTAL_MILES + " miles";
     if (f) f.style.width = clamp(S.miles / TOTAL_MILES * 100, 0, 100) + "%";
     var nx = nextLandmark();
     if (n) n.textContent = nx ? ("Next: " + nx.name + ", " + Math.max(0, Math.round(nx.miles - S.miles)) + " miles") : "California!";
-    var sub = $("cpStageSub");
+    var sub = $("calStageSub");
     if (sub) sub.textContent = S.started ? ("Now near " + currentLandmark().name + " · " + aliveHorses().length + " horses · " + foodDaysLeft() + " days of food") : "From the Kanawha River in West Virginia to California · 1849";
   }
   function renderActions() {
-    var el = $("cpActionBtns"); if (!el) return;
+    var el = $("calActionBtns"); if (!el) return;
     if (!S.started || S.gameOver) { el.innerHTML = ""; return; }
     var sick = aliveParty().filter(function (p) { return p.health < 85; });
     var atFort = S.atLandmarkIdx != null && LANDMARKS[S.atLandmarkIdx] && LANDMARKS[S.atLandmarkIdx].fort;
     var html = "";
     if (S.atRiverIdx != null) {
-      html += '<button class="cp-btn primary" onclick="CPGame.openRiverModal()">Cross the ' + esc(LANDMARKS[S.atRiverIdx].name) + '</button>';
+      html += '<button class="cal-btn primary" onclick="CalGame.openRiverModal()">Cross the ' + esc(LANDMARKS[S.atRiverIdx].name) + '</button>';
     } else {
-      html += '<button class="cp-btn primary" onclick="CPGame.travelDay()">Travel 1 Day</button>';
+      html += '<button class="cal-btn primary" onclick="CalGame.travelDay()">Travel 1 Day</button>';
     }
-    html += '<button class="cp-btn" onclick="CPGame.restDay()">Rest 1 Day</button>';
-    html += '<button class="cp-btn ghost" ' + (S.medicine > 0 && sick.length ? "" : "disabled") + ' onclick="CPGame.treatSick()">Treat the sick (' + S.medicine + " medicine)</button>";
-    html += '<button class="cp-btn ghost" onclick="CPGame.openGraves()">Trail Graves (' + S.graves.length + ")</button>";
-    html += '<button class="cp-btn ghost" onclick="CPGame.openPlaques()">Mile Plaques (' + S.plaques.length + ")</button>";
-    html += '<button class="cp-btn ghost" onclick="CPGame.openEggs()">Oregon Eggs (' + (S.eggs ? S.eggs.length : 0) + '/3)</button>';
-    if (atFort && S.atRiverIdx == null) html += '<button class="cp-btn ghost" onclick="CPGame.openFortShop()">Trade at ' + esc(LANDMARKS[S.atLandmarkIdx].name) + "</button>";
+    html += '<button class="cal-btn" onclick="CalGame.restDay()">Rest 1 Day</button>';
+    html += '<button class="cal-btn ghost" ' + (S.medicine > 0 && sick.length ? "" : "disabled") + ' onclick="CalGame.treatSick()">Treat the sick (' + S.medicine + " medicine)</button>";
+    html += '<button class="cal-btn ghost" onclick="CalGame.openGraves()">Trail Graves (' + S.graves.length + ")</button>";
+    html += '<button class="cal-btn ghost" onclick="CalGame.openPlaques()">Mile Plaques (' + S.plaques.length + ")</button>";
+    html += '<button class="cal-btn ghost" onclick="CalGame.openEggs()">Oregon Eggs (' + (S.eggs ? S.eggs.length : 0) + '/3)</button>';
+    if (atFort && S.atRiverIdx == null) html += '<button class="cal-btn ghost" onclick="CalGame.openFortShop()">Trade at ' + esc(LANDMARKS[S.atLandmarkIdx].name) + "</button>";
     el.innerHTML = html;
   }
+  function huntHabitatFor(lm) {
+    var n = lm.name;
+    if (/Kanawha|Point Pleasant|Cincinnati|Wabash/.test(n)) return { label: "Ohio Valley woods", ids: ["rabbit", "deer", "duck", "bear"] };
+    if (/Illinois|St\. Louis|Independence,|Kansas|Big Blue|Fort Kearny|Chimney/.test(n)) return { label: "prairie & plains", ids: ["buffalo", "deer", "rabbit", "duck"] };
+    if (/Fort Laramie|Independence Rock|South Pass/.test(n)) return { label: "high plains", ids: ["deer", "buffalo", "rabbit", "bear"] };
+    if (/Fort Bridger|Fort Hall/.test(n)) return { label: "mountain valleys", ids: ["rabbit", "deer", "bear"] };
+    if (/Humboldt River/.test(n)) return { label: "Humboldt River", ids: ["duck", "rabbit", "deer"] };
+    if (/Humboldt Sink/.test(n)) return { label: "Humboldt Sink desert", ids: ["rabbit", "deer"] };
+    if (/Truckee/.test(n)) return { label: "Truckee Meadows", ids: ["duck", "rabbit", "deer", "bear"] };
+    if (/Sierra/.test(n)) return { label: "Sierra Nevada", ids: ["deer", "bear", "rabbit"] };
+    if (/Sutter/.test(n)) return { label: "California valley", ids: ["bear", "deer", "duck", "rabbit"] };
+    return { label: "the trail", ids: ["rabbit", "deer"] };
+  }
   function renderHunt() {
-    var el = $("cpHuntBody"); if (!el) return;
+    var el = $("calHuntBody"); if (!el) return;
     if (!S.started) { el.innerHTML = ""; return; }
     var dis = S.huntedToday || S.gameOver;
-    var opts = HUNTS.map(function (h) {
-      return "<button class='cp-btn small ghost' " + (dis ? "disabled" : "") + " onclick=\"CPGame.huntGame('" + h.id + "')\">" + esc(h.label) + "</button> ";
-    }).join("");
-    el.innerHTML = "<p class='cp-small'>Hunting uses 1 supply (shot &amp; powder) and your day's spare time. " +
+    var lm = currentLandmark(), hab = huntHabitatFor(lm), loot = ensureLoot();
+    var possible = hab.ids.map(function (id) {
+      var h = HUNTS.filter(function (x) { return x.id === id; })[0];
+      return h ? h.label + " (" + h.yield[0] + "–" + h.yield[1] + " lb a hit)" : id;
+    }).join(" · ");
+    el.innerHTML = "<p class='cal-small'>Game near <b>" + esc(lm.name) + "</b> (" + esc(hab.label) + ") — <b>one animal is rolled at random per hunt</b> (common game likelier): " + esc(possible) + ". Point &amp; shoot the rolled quarry only (20 seconds, 1 supply, one hunt or forage per day). " +
       (S.role === "farmer" ? "Farmer bonus: bigger hauls." : "") +
       (S.huntedToday ? "You have hunted/foraged today — travel or rest to try again tomorrow." : "") + "</p>" +
-      "<div class='cp-actions'>" + opts +
-      "<button class='cp-btn small' " + (dis ? "disabled" : "") + " onclick='CPGame.forage()'>Forage berries &amp; herbs</button></div>" +
-      (S.huntMsg ? "<div class='cp-output'>" + S.huntMsg + "</div>" : "");
+      "<p class='cal-small'><b>Scavenged loot:</b> Bullet casings <b>" + loot.casing + "</b> · Sulfur <b>" + loot.sulfur + "</b> · Ore <b>" + loot.ore + "</b> — new finds roll every day (max 3 finds/day, 1–3 pieces a find). Craft ammo: 1 casing + 2 sulfur + 3 ore (6 pieces) → +3 supplies.</p>" +
+      "<div class='cal-actions' style='margin-top:8px'>" +
+      "<button class='cal-btn primary' " + (dis ? "disabled" : "") + " onclick='CalGame.huntGame()'>Hunt — roll for quarry (1 supply)</button> " +
+      "<button class='cal-btn small' " + (dis ? "disabled" : "") + " onclick='CalGame.forage()'>Forage berries &amp; herbs</button> " +
+      "<button class='cal-btn small' " + (S.gameOver ? "disabled" : "") + " onclick='CalGame.craftAmmo()'>Craft ammo — 6 pieces → +3 supplies</button></div>" +
+      (S.huntMsg ? "<div class='cal-output'>" + S.huntMsg + "</div>" : "");
   }
-  function renderAll() { renderProgress(); renderStatus(); renderLog(); renderActions(); renderHunt(); if (!$("cpShopPanel").classList.contains("cp-hidden")) renderShop(); }
+  function renderAll() { renderProgress(); renderStatus(); renderLog(); renderActions(); renderHunt(); if (!$("calShopPanel").classList.contains("cal-hidden")) renderShop(); }
 
   /* ---------------- Day cycle ---------------- */
   function rollWeather() {
@@ -651,7 +833,7 @@
     renderAll();
     showModal({
       title: won ? "California!" : "The Trail Ends",
-      html: (S.sceneDataUrl ? '<img class="cp-scene" src="' + S.sceneDataUrl + '" alt="Final trail scene">' : "") +
+      html: (S.sceneDataUrl ? '<img class="cal-scene" src="' + S.sceneDataUrl + '" alt="Final trail scene">' : "") +
         "<p>" + esc(reason) + "</p><p><b>Day " + S.day + " (" + esc(dateStr()) + ")</b> &middot; " + Math.round(S.miles) + " miles &middot; " +
         aliveParty().length + " of " + S.party.length + " travelers alive &middot; " + aliveHorses().length + " horses left &middot; " + money(S.money) + " remaining.</p>" +
         (won ? "<p>Grade: " + (S.day < 150 ? "Trail-blazing legend" : S.day < 210 ? "Seasoned emigrant" : "Patient pioneer") + ". Thanks for traveling the California Path.</p>" : ""),
@@ -666,6 +848,7 @@
     var msgs = partyHealthDaily(ate.short);
     msgs.forEach(function (m) { log(m, "bad"); });
     if (ate.short > 0.5) log("You ran short of food today. Bellies growl and tempers shorten.", "bad");
+    rollDailyLoot(); // scavenged loot finds for the new day (max 3 finds)
   }
 
   function travelDay() {
@@ -859,6 +1042,7 @@
   }
   function renderCutscene() {
     var cs = S._cutscene; if (!cs) return;
+    ensureCutsceneMusic();
     var L = LANDMARKS[cs.idx];
     var beats = cutsceneBeats(L);
     var last = cs.step >= beats.length - 1;
@@ -871,14 +1055,14 @@
     buttons.push({ label: "Regenerate scene", action: "modalRegenScene" });
     showModal({
       title: "Milestone — " + L.name,
-      html: '<img class="cp-scene" id="cpModalScene" alt="Cutscene view of ' + esc(L.name) + '">' +
-        "<p class='cp-small'><b>Scene beat " + (cs.step + 1) + " of " + beats.length + " — " + esc(BEAT_TAGS[cs.step] || "") + "</b> &middot; Mile " + L.miles + " of " + TOTAL_MILES + " &middot; Day " + S.day + "</p>" +
-        "<p id='cpCutsceneText'>" + esc(beats[cs.step]) + "</p><p class='cp-note' id='cpModalSceneNote'></p>",
+      html: '<img class="cal-scene" id="calModalScene" alt="Cutscene view of ' + esc(L.name) + '">' +
+        "<p class='cal-small'><b>Scene beat " + (cs.step + 1) + " of " + beats.length + " — " + esc(BEAT_TAGS[cs.step] || "") + "</b> &middot; Mile " + L.miles + " of " + TOTAL_MILES + " &middot; Day " + S.day + "</p>" +
+        "<p id='calCutsceneText'>" + esc(beats[cs.step]) + "</p><p class='cal-note' id='calModalSceneNote'></p>",
       buttons: buttons
     });
-    var img = $("cpModalScene");
+    var img = $("calModalScene");
     if (img && S.sceneDataUrl) img.src = S.sceneDataUrl;
-    paintOrGenerateScene(L, img, $("cpModalSceneNote"), { suffix: BEAT_SUFFIXES[cs.step] || "", cacheKey: cs.idx + ":beat" + cs.step });
+    paintOrGenerateScene(L, img, $("calModalSceneNote"), { suffix: BEAT_SUFFIXES[cs.step] || "", cacheKey: cs.idx + ":beat" + cs.step });
   }
   function cutsceneNext() {
     if (!S._cutscene) return;
@@ -889,6 +1073,7 @@
     var L = LANDMARKS[idx];
     log("<b>Reached " + esc(L.name) + "</b> — mile " + L.miles + ".", "good");
     renderAll();
+    startCutsceneMusic(); // random one of the 3 loops, ducking the main track
     if (isFinal) {
       paintOrGenerateScene(L);
       endGame(true, "You roll into Sutter's Fort, California! The horses are turned out onto green grass and the whole party shouts itself hoarse.");
@@ -899,16 +1084,75 @@
   }
 
   /* ---------------- Mile-marker plaques ------------------------------- */
+  var currentPlaque = null;
+  var plaqueSceneCache = {};
+  async function generatePlaqueScene(rec) {
+    var R = aiRoot();
+    if (!R.generateImage || typeof R.generateImage !== "function") return null;
+    if (S.sceneGenerating) return null;
+    var L = currentLandmark();
+    var prompt = "Scenic 1849 California Trail landscape at a weathered mile-marker plaque near " + L.name + " (mile " + Math.round(rec.mileShown) + "): " + L.scene + ", a bronze trail plaque on a wooden post beside the wagon track, pioneer covered wagon with horses in the far distance, warm late afternoon light, oil painting, rich colour, no people, no faces, no text, no watermark, no modern objects";
+    if (!safetyCheck(prompt).ok) return null;
+    S.sceneGenerating = true;
+    try {
+      var imgPromise = R.generateImage({ prompt: prompt, resolution: "768x512", negativePrompt: "people, faces, text, watermark, modern objects, gore" });
+      var result = await Promise.race([imgPromise, new Promise(function (res) { setTimeout(function () { res(null); }, 120000); })]);
+      var url = result && result.dataUrl ? result.dataUrl : (result ? String(result || "") : "");
+      return url && url.indexOf("data:") === 0 ? url : null;
+    } catch (e) {
+      if (window.console) console.warn("plaque scene generation failed", e);
+      return null;
+    } finally {
+      S.sceneGenerating = false;
+    }
+  }
+  async function plaqueGenScene() {
+    var rec = currentPlaque; if (!rec) return;
+    var note = $("calPlaqueSceneNote");
+    var _R = aiRoot();
+    if (!_R.generateImage || typeof _R.generateImage !== "function") { if (note) note.textContent = "AI scenes load on Perchance — this plaque shows the pre-loaded offline scene near " + rec.near + "."; return; }
+    var btn = null;
+    var btns = document.querySelectorAll(".cal-modal-back .cal-actions button");
+    for (var i = 0; i < btns.length; i++) if (btns[i].textContent.indexOf("AI scene") > -1) btn = btns[i];
+    if (!SETTINGS.autoScene) { if (note) note.textContent = "AI scenes are off — turn on “Auto-generate scenes” in the settings bar above, then try again."; return; }
+    var waited = 0;
+    while (S.sceneGenerating && waited < 90000) {
+      if (note) note.innerHTML = '<span class="cal-spinner"></span>Another scene is being painted — waiting for it to finish...';
+      await new Promise(function (r) { setTimeout(r, 2000); });
+      waited += 2000;
+      if (!document.querySelector(".cal-modal-back")) return; // modal closed meanwhile
+    }
+    if (S.sceneGenerating) { if (note) note.textContent = "Another scene is taking a while — try again in a moment."; return; }
+    if (btn) btn.disabled = true;
+    if (note) note.innerHTML = '<span class="cal-spinner"></span>Painting an AI scene of this spot...';
+    var url = await generatePlaqueScene(rec);
+    if (url) {
+      plaqueSceneCache[rec.id] = url;
+      var img = $("calPlaqueScene");
+      if (img) { img.src = url; img.classList.remove("cal-hidden"); }
+      if (note) note.textContent = "AI scene of the trail near " + rec.near + ".";
+      if (btn) { btn.disabled = false; btn.textContent = "Regenerate AI scene"; }
+    } else {
+      if (note) note.textContent = "AI scene unavailable right now — this spot keeps its painted kind.";
+      if (btn) btn.disabled = false;
+    }
+  }
   function showPlaque(rec) {
+    currentPlaque = rec;
+    var cached = plaqueSceneCache[rec.id] || "";
+    var fallback = cached ? "" : (preloadedSceneUrl(currentLandmark(), 1) || "");
+    var shown = cached || fallback;
     showModal({
       title: "Mile-Marker Plaque — Mile " + Math.round(rec.mileShown),
-      html: "<div class='cp-plaque'>" +
-        "<div class='cp-plaque-cat'>" + esc(rec.cat) + " &middot; near " + esc(rec.near) + "</div>" +
+      html: "<img id='calPlaqueScene' class='cal-scene" + (shown ? "" : " cal-hidden") + "' alt='Scene near this plaque'" + (shown ? " src='" + esc(shown) + "'" : "") + ">" +
+        "<p class='cal-note' id='calPlaqueSceneNote'>" + (cached ? "AI scene of the trail near " + esc(rec.near) + "." : shown ? "Pre-loaded offline scene of the trail near " + esc(rec.near) + " (AI scenes load on Perchance)." : "No scene yet for this spot.") + "</p>" +
+        "<div class='cal-plaque'>" +
+        "<div class='cal-plaque-cat'>" + esc(rec.cat) + " &middot; near " + esc(rec.near) + "</div>" +
         "<h3>" + esc(rec.title) + "</h3>" +
         "<p>" + esc(rec.body) + "</p>" +
-        "<p class='cp-plaque-tldr'>" + esc(rec.tldr) + "</p>" +
-        "</div><p class='cp-note'>Collected in your Mile Plaques record — re-read it anytime from the Trail panel.</p>",
-      buttons: [{ label: "Continue west", cls: "primary", action: "closeModal" }]
+        "<p class='cal-plaque-tldr'>" + esc(rec.tldr) + "</p>" +
+        "</div><p class='cal-note'>Collected in your Mile Plaques record — re-read it anytime from the Trail panel.</p>",
+      buttons: [{ label: cached ? "Regenerate AI scene" : "Generate AI scene", action: "plaqueGenScene" }, { label: "Continue west", cls: "primary", action: "closeModal" }]
     });
   }
   function maybePlaque() {
@@ -950,12 +1194,12 @@
   function showEgg(rec) {
     showModal({
       title: "Oregon Trail Easter Egg " + rec.num + " of 3 — Mile " + Math.round(rec.mileShown),
-      html: "<div class='cp-plaque'>" +
-        "<div class='cp-plaque-cat'>Oregon Trail Easter egg &middot; near " + esc(rec.near) + "</div>" +
+      html: "<div class='cal-plaque'>" +
+        "<div class='cal-plaque-cat'>Oregon Trail Easter egg &middot; near " + esc(rec.near) + "</div>" +
         "<h3>" + esc(rec.title) + "</h3>" +
         "<p>" + esc(rec.body) + "</p>" +
-        "<p class='cp-plaque-tldr'>" + esc(rec.tldr) + "</p>" +
-        "</div><p class='cp-note'>Egg " + rec.num + " of 3 collected — re-read all of them anytime from the Oregon Eggs button.</p>",
+        "<p class='cal-plaque-tldr'>" + esc(rec.tldr) + "</p>" +
+        "</div><p class='cal-note'>Egg " + rec.num + " of 3 collected — re-read all of them anytime from the Oregon Eggs button.</p>",
       buttons: [{ label: "Continue west", cls: "primary", action: "closeModal" }]
     });
   }
@@ -971,12 +1215,12 @@
     S.pendingEgg = egg.id;
     showModal({
       title: "Hidden Oregon Trail Easter Egg — Found!",
-      html: "<div class='cp-plaque'>" +
-        "<div class='cp-plaque-cat'>Egg " + egg.num + " of 3 &middot; near " + esc(egg.near) + " &middot; mile " + egg.miles + "</div>" +
+      html: "<div class='cal-plaque'>" +
+        "<div class='cal-plaque-cat'>Egg " + egg.num + " of 3 &middot; near " + esc(egg.near) + " &middot; mile " + egg.miles + "</div>" +
         "<h3>" + esc(egg.title) + "</h3>" +
         "<p>" + esc(egg.body) + "</p>" +
-        "<p class='cp-plaque-tldr'>" + esc(egg.tldr) + "</p>" +
-        "</div><p class='cp-note'>A hidden waymark to a classic Oregon Trail milestone, tucked between here and California. Choose what to do, and this egg is yours to keep.</p>",
+        "<p class='cal-plaque-tldr'>" + esc(egg.tldr) + "</p>" +
+        "</div><p class='cal-note'>A hidden waymark to a classic Oregon Trail milestone, tucked between here and California. Choose what to do, and this egg is yours to keep.</p>",
       buttons: egg.choices.map(function (c, i) { return { label: c.label, cls: i === 0 ? "primary" : "", action: "eggChoice", arg: i }; })
     });
     renderActions();
@@ -1009,7 +1253,7 @@
     showModal({
       title: "Oregon Eggs — " + S.eggs.length + " of 3 found",
       html: "<p><b>TL;DR:</b> Three hidden Easter eggs, hinting at classic Oregon Trail milestones, are tucked between here (Kanawha Valley) and there (Sutter's Fort). Each pops up as you travel past its waymark and offers a small choice. Found so far: <b>" + S.eggs.length + " of 3</b>.</p>" +
-        (missing.length ? "<p><b>Still hidden — clues:</b></p><ul class='cp-list'>" + clueHtml + "</ul>" : "<p>All three eggs found — every Oregon milestone between here and there has shown itself. Fine hunting, traveler.</p>"),
+        (missing.length ? "<p><b>Still hidden — clues:</b></p><ul class='cal-list'>" + clueHtml + "</ul>" : "<p>All three eggs found — every Oregon milestone between here and there has shown itself. Fine hunting, traveler.</p>"),
       buttons: buttons
     });
   }
@@ -1035,14 +1279,14 @@
   }
   function renderFamilyTree(members) {
     function person(m) {
-      return "<div class='cp-tree-person" + (m.dead ? " cp-tree-dead" : "") + "'><b>" + esc(m.name) + "</b>" +
-        "<span class='cp-tree-rel'>" + esc(m.rel || "") + "</span>" +
-        "<span class='cp-tree-years'>" + esc(m.years || "") + (m.dead ? " †" : "") + "</span>" +
-        (m.note ? "<span class='cp-tree-note'>" + esc(m.note) + "</span>" : "") + "</div>";
+      return "<div class='cal-tree-person" + (m.dead ? " cal-tree-dead" : "") + "'><b>" + esc(m.name) + "</b>" +
+        "<span class='cal-tree-rel'>" + esc(m.rel || "") + "</span>" +
+        "<span class='cal-tree-years'>" + esc(m.years || "") + (m.dead ? " †" : "") + "</span>" +
+        (m.note ? "<span class='cal-tree-note'>" + esc(m.note) + "</span>" : "") + "</div>";
     }
     var top = members.slice(0, 2), kids = members.slice(2);
-    var html = "<div class='cp-tree'><div class='cp-tree-row'>" + top.map(person).join("<div class='cp-tree-couple-link'></div>") + "</div>";
-    if (kids.length) html += "<div class='cp-tree-link'></div><div class='cp-tree-row'>" + kids.map(person).join("") + "</div>";
+    var html = "<div class='cal-tree'><div class='cal-tree-row'>" + top.map(person).join("<div class='cal-tree-couple-link'></div>") + "</div>";
+    if (kids.length) html += "<div class='cal-tree-link'></div><div class='cal-tree-row'>" + kids.map(person).join("") + "</div>";
     return html + "</div>";
   }
   function openGraves() {
@@ -1073,22 +1317,22 @@
     };
     showModal({
       title: "Grave Marker — " + graveTitle(rec),
-      html: '<img class="cp-scene" id="cpModalScene" alt="Trail grave markers">' +
+      html: '<img class="cal-scene" id="calModalScene" alt="Trail grave markers">' +
         "<p><b>TL;DR:</b> " + esc(rec.tldr || "") + "</p>" +
-        "<blockquote class='cp-grave-stone'>“" + esc(rec.epitaph) + "”</blockquote>" +
+        "<blockquote class='cal-grave-stone'>“" + esc(rec.epitaph) + "”</blockquote>" +
         "<p>" + esc(rec.story) + "</p>" +
-        "<p class='cp-small'><b>Cause:</b> " + esc(rec.cause || "") + " &middot; <b>Found:</b> day " + rec.day + " (" + esc(rec.date || "") + "), near " + esc(rec.near || "") + " at mile " + (rec.milesAt != null ? rec.milesAt : "?") + "</p>" +
+        "<p class='cal-small'><b>Cause:</b> " + esc(rec.cause || "") + " &middot; <b>Found:</b> day " + rec.day + " (" + esc(rec.date || "") + "), near " + esc(rec.near || "") + " at mile " + (rec.milesAt != null ? rec.milesAt : "?") + "</p>" +
         "<h3 style='margin:10px 0 4px'>Family tree</h3>" + renderFamilyTree(rec.members || []) +
-        "<p class='cp-note' id='cpModalSceneNote'></p>",
+        "<p class='cal-note' id='calModalSceneNote'></p>",
       buttons: [
         { label: "Leave flowers & rest a moment", cls: "primary", action: "graveFlowers", arg: i },
         { label: "Close", action: "closeModalRepaint" }
       ]
     });
-    var img = $("cpModalScene");
+    var img = $("calModalScene");
     paintSceneFor(pseudo);
     if (img) img.src = S.sceneDataUrl;
-    paintOrGenerateScene(pseudo, img, $("cpModalSceneNote"), { suffix: "weathered stone and wooden grave markers in a row, faded carvings, bare tree, muted grey-green palette", cacheKey: "grave:" + rec.id, noPreload: true });
+    paintOrGenerateScene(pseudo, img, $("calModalSceneNote"), { suffix: "weathered stone and wooden grave markers in a row, faded carvings, bare tree, muted grey-green palette", cacheKey: "grave:" + rec.id, noPreload: true });
   }
   function graveFlowers(i) {
     var rec = S.graves[i];
@@ -1282,27 +1526,333 @@
   }
 
   /* ---------------- Hunting & foraging ---------------- */
-  function huntGame(id) {
-    if (!S.started || S.gameOver || S.huntedToday) return;
-    var h = HUNTS.filter(function (x) { return x.id === id; })[0];
-    if (!h) return;
-    if (S.supplies < 1) { S.huntMsg = "You need supplies (shot & powder) to hunt. Buy or trade for supplies first."; renderHunt(); return; }
-    S.supplies--; S.huntedToday = true;
-    var bonus = S.role === "farmer" ? 1.4 : 1;
-    if (Math.random() < h.chance) {
-      var got = Math.round(ri(h.yield[0], h.yield[1]) * bonus);
-      S.food += got;
-      S.huntMsg = "A " + h.label.toLowerCase() + "! Dressed and packed: +" + got + " lb of meat.";
-      log("Hunted a " + h.label.toLowerCase() + " — +" + got + " lb food.", "good");
+  /* ---------------- Hunting: point-and-shoot SVG mini-game ---------------- */
+  var HUNT_MIN = {
+    rabbit: { label: "Rabbit", lbs: [2, 4.5], r: 38, scale: 0.85 },
+    deer: { label: "Deer", lbs: [17.5, 32.5], r: 56, scale: 0.95 },
+    buffalo: { label: "Buffalo", lbs: [130, 200], r: 68, scale: 1.5 },
+    bear: { label: "Bear", lbs: [130, 200], r: 64, scale: 1.25 },
+    duck: { label: "Duck", lbs: [1.5, 3], r: 34, scale: 0.9 }
+  };
+  var huntState = null;
+  var huntAudioCtx = null;
+  function huntShotSound(hit) {
+    if (musicMuted) return;
+    try {
+      huntAudioCtx = huntAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var ctx = huntAudioCtx, t = ctx.currentTime, dur = hit ? 0.16 : 0.12;
+      var buf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = hit ? 850 : 1500;
+      var g = ctx.createGain(); g.gain.setValueAtTime(hit ? 0.45 : 0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+    } catch (e) {}
+  }
+  function huntAnimalArt(sp) {
+    if (sp === "rabbit") return '<ellipse cx="-20" cy="-25" rx="36" ry="21" fill="#b49b78" transform="rotate(-6 -20 -25)"/>' +
+      '<ellipse cx="-36" cy="-19" rx="20" ry="15" fill="#a68c68"/>' +
+      '<circle cx="-52" cy="-30" r="9" fill="#e9e1cf"/>' +
+      '<path d="M12,-12 L20,-12 L23,0 L14,0 Z" fill="#9a7f5e"/>' +
+      '<ellipse cx="24" cy="-1" rx="7" ry="2.6" fill="#8f7355"/>' +
+      '<ellipse cx="-30" cy="-1" rx="14" ry="3.4" fill="#9a7f5e"/>' +
+      '<ellipse cx="4" cy="-58" rx="6" ry="21" fill="#a68c68" transform="rotate(16 4 -58)"/>' +
+      '<ellipse cx="4" cy="-58" rx="2.8" ry="13" fill="#d9a7a0" transform="rotate(16 4 -58)"/>' +
+      '<ellipse cx="18" cy="-60" rx="6.5" ry="22" fill="#bfae8e" transform="rotate(7 18 -60)"/>' +
+      '<ellipse cx="18" cy="-60" rx="3" ry="14" fill="#e3b3ab" transform="rotate(7 18 -60)"/>' +
+      '<circle cx="22" cy="-42" r="15" fill="#bfae8e"/>' +
+      '<circle cx="28" cy="-45" r="2.5" fill="#2b1d0e"/>' +
+      '<circle cx="36" cy="-39" r="2.1" fill="#c98a8a"/>';
+    if (sp === "deer") return '<path d="M-52,-50 L-44,-50 L-42,0 L-50,0 Z" fill="#6e4a26"/>' +
+      '<path d="M-38,-50 L-31,-50 L-28,0 L-35,0 Z" fill="#7d5836"/>' +
+      '<path d="M34,-50 L42,-50 L45,0 L37,0 Z" fill="#6e4a26"/>' +
+      '<path d="M20,-50 L27,-50 L30,0 L23,0 Z" fill="#7d5836"/>' +
+      '<rect x="-51" y="-4" width="9" height="4" fill="#33241a"/><rect x="36" y="-4" width="9" height="4" fill="#33241a"/>' +
+      '<path d="M-58,-60 Q-62,-88 -22,-91 L24,-89 Q54,-87 52,-63 Q50,-45 18,-44 L-22,-44 Q-54,-45 -58,-60 Z" fill="#a06c42"/>' +
+      '<path d="M-40,-52 Q0,-42 42,-52 Q20,-44 -20,-44 Q-38,-46 -40,-52 Z" fill="#c49a68" opacity="0.85"/>' +
+      '<circle cx="-22" cy="-70" r="2.6" fill="#ecd3a0" opacity="0.85"/><circle cx="0" cy="-77" r="2.6" fill="#ecd3a0" opacity="0.85"/><circle cx="18" cy="-68" r="2.6" fill="#ecd3a0" opacity="0.85"/><circle cx="-38" cy="-63" r="2.3" fill="#ecd3a0" opacity="0.85"/>' +
+      '<path d="M-57,-76 Q-71,-68 -68,-48 Q-60,-50 -54,-64 Z" fill="#8a5a34"/>' +
+      '<path d="M36,-82 L56,-106 L73,-97 L54,-64 Q42,-66 36,-82 Z" fill="#a06c42"/>' +
+      '<g class="cal-hunt-head">' +
+      '<path d="M60,-108 Q54,-130 42,-142 M52,-122 Q44,-128 38,-128 M47,-133 Q40,-138 36,-138" stroke="#6e4a26" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M68,-110 Q62,-128 54,-138 M62,-124 Q55,-130 50,-130" stroke="#7d5836" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="72" cy="-102" rx="20" ry="11" fill="#a97848" transform="rotate(-16 72 -102)"/>' +
+      '<ellipse cx="88" cy="-95" rx="9" ry="6" fill="#8a5f38" transform="rotate(-16 88 -95)"/>' +
+      '<circle cx="95" cy="-96" r="3" fill="#33241a"/>' +
+      '<circle cx="70" cy="-106" r="2.8" fill="#241708"/>' +
+      '<ellipse cx="56" cy="-110" rx="9" ry="4.5" fill="#8a5a34" transform="rotate(-32 56 -110)"/>' +
+      "</g>";
+    if (sp === "buffalo") return '<path d="M-52,-38 L-39,-38 L-38,0 L-51,0 Z" fill="#3f2d1b"/>' +
+      '<path d="M24,-38 L37,-38 L38,0 L25,0 Z" fill="#3f2d1b"/>' +
+      '<path d="M-66,-38 L-53,-38 L-52,0 L-65,0 Z" fill="#4a3520"/>' +
+      '<path d="M38,-38 L51,-38 L52,0 L39,0 Z" fill="#4a3520"/>' +
+      '<path d="M-78,-52 Q-88,-92 -42,-100 Q-8,-116 28,-107 Q66,-100 76,-68 Q80,-42 52,-38 L-38,-38 Q-72,-40 -78,-52 Z" fill="#6d5136"/>' +
+      '<path d="M-40,-98 Q-4,-110 26,-102 Q0,-96 -38,-92 Z" fill="#86684a" opacity="0.7"/>' +
+      '<path d="M24,-104 Q62,-114 76,-86 Q88,-60 76,-38 Q58,-26 42,-40 Q30,-62 32,-84 Q33,-96 24,-104 Z" fill="#4e3823"/>' +
+      '<path d="M60,-64 Q86,-60 89,-38 Q87,-17 67,-15 L54,-21 Q49,-44 60,-64 Z" fill="#3f2d1b"/>' +
+      '<path d="M64,-54 Q54,-64 58,-76 Q69,-68 71,-55 Q68,-50 64,-54 Z" fill="#d8c9a8"/>' +
+      '<ellipse cx="54" cy="-58" rx="7" ry="4" fill="#332514" transform="rotate(24 54 -58)"/>' +
+      '<path d="M62,-17 L73,-17 L68,3 Z" fill="#332514"/>' +
+      '<circle cx="72" cy="-44" r="2.6" fill="#120b04"/>' +
+      '<path d="M-77,-66 Q-90,-38 -85,-12" stroke="#4a3520" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="-85" cy="-8" r="6" fill="#332514"/>';
+    if (sp === "bear") return '<path d="M-46,-30 L-33,-30 L-32,0 L-45,0 Z" fill="#54381f"/>' +
+      '<path d="M22,-30 L35,-30 L36,0 L23,0 Z" fill="#54381f"/>' +
+      '<path d="M-72,-46 Q-74,-80 -32,-87 L28,-87 Q66,-84 70,-52 Q69,-27 30,-25 L-32,-25 Q-68,-27 -72,-46 Z" fill="#77522f"/>' +
+      '<path d="M2,-83 Q26,-95 46,-86 Q28,-79 4,-78 Z" fill="#71502e"/>' +
+      '<path d="M-54,-28 L-40,-28 L-39,0 L-53,0 Z" fill="#644226"/>' +
+      '<path d="M34,-28 L48,-28 L49,0 L35,0 Z" fill="#644226"/>' +
+      '<circle cx="-71" cy="-54" r="7" fill="#644226"/>' +
+      '<circle cx="56" cy="-90" r="8" fill="#644226"/><circle cx="56" cy="-90" r="3.6" fill="#a07b4e"/>' +
+      '<circle cx="84" cy="-92" r="7" fill="#644226"/><circle cx="84" cy="-92" r="3" fill="#a07b4e"/>' +
+      '<circle cx="70" cy="-70" r="24" fill="#7d5836"/>' +
+      '<ellipse cx="90" cy="-62" rx="14" ry="10" fill="#a87f52"/>' +
+      '<ellipse cx="102" cy="-66" rx="5" ry="4" fill="#2b1d0e"/>' +
+      '<path d="M94,-55 Q100,-52 104,-56" stroke="#4a3018" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="77" cy="-75" r="3" fill="#201305"/>';
+    return '<path d="M-36,-1 L-56,-8 L-50,7 Z" fill="#67737f"/>' +
+      '<path d="M-40,0 Q-34,-17 4,-16 Q36,-12 45,3 Q32,15 -4,13 Q-34,11 -40,0 Z" fill="#93a1ab"/>' +
+      '<path d="M16,-12 Q38,-9 45,3 Q37,13 16,11 Q23,0 16,-12 Z" fill="#7a4a32"/>' +
+      '<g class="cal-hunt-wing"><path d="M-10,-8 Q-24,-36 6,-44 Q24,-30 16,-7 Q4,1 -10,-8 Z" fill="#aeb9c2" stroke="#7d8a94" stroke-width="1.5"/>' +
+      '<path d="M-2,-22 Q8,-20 12,-14 L2,-12 Q-4,-16 -2,-22 Z" fill="#3f6fb5"/></g>' +
+      '<path d="M34,-12 Q40,-8 38,-2" stroke="#f2ead8" stroke-width="3" fill="none"/>' +
+      '<circle cx="42" cy="-17" r="12" fill="#2e7d4f"/>' +
+      '<path d="M51,-19 L68,-14 L51,-9 Q48,-14 51,-19 Z" fill="#e8a33d"/>' +
+      '<circle cx="46" cy="-19" r="2.2" fill="#f5efdd"/><circle cx="46" cy="-19" r="1.2" fill="#1c1c1c"/>';
+  }
+  function huntSceneSvg() {
+    return '<svg id="calHuntSvg" class="cal-hunt-svg" viewBox="0 0 720 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Hunting scene. Click an animal to shoot it.">' +
+      '<defs><linearGradient id="calHuntSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fbcd8"/><stop offset="0.55" stop-color="#d9e6c4"/><stop offset="1" stop-color="#f2dfae"/></linearGradient>' +
+      '<linearGradient id="calHuntGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7da35c"/><stop offset="1" stop-color="#5c7f42"/></linearGradient></defs>' +
+      '<rect width="720" height="400" fill="url(#calHuntSky)"/>' +
+      '<circle cx="628" cy="58" r="24" fill="#f7d774" stroke="#e8b93e" stroke-width="3"/>' +
+      '<g fill="#ffffff" opacity="0.85"><ellipse cx="120" cy="56" rx="42" ry="14"/><ellipse cx="150" cy="47" rx="30" ry="12"/><ellipse cx="330" cy="38" rx="36" ry="11"/><ellipse cx="355" cy="31" rx="24" ry="9"/></g>' +
+      '<path d="M0,238 Q170,192 350,224 T720,212 V400 H0 Z" fill="#9db380" opacity="0.75"/>' +
+      '<path d="M0,282 Q230,248 440,272 T720,260 V400 H0 Z" fill="#86ab66"/>' +
+      '<rect x="0" y="300" width="720" height="100" fill="url(#calHuntGround)"/>' +
+      '<g fill="#4d7d3c"><path d="M28,300 L48,238 L68,300 Z"/><path d="M20,272 L48,214 L76,272 Z"/><path d="M14,246 L48,192 L82,246 Z"/></g>' +
+      '<rect x="44" y="296" width="8" height="22" fill="#6b4423"/>' +
+      '<g fill="#3f6b34"><path d="M646,302 L666,242 L686,302 Z"/><path d="M638,274 L666,216 L694,274 Z"/><path d="M632,248 L666,196 L700,248 Z"/></g>' +
+      '<rect x="662" y="298" width="8" height="22" fill="#6b4423"/>' +
+      '<g stroke="#55763f" stroke-width="3" stroke-linecap="round" fill="none"><path d="M120,352 q-3,-14 -8,-20 M120,352 q1,-15 5,-22 M120,352 q6,-12 12,-16"/><path d="M300,378 q-3,-14 -8,-20 M300,378 q1,-15 5,-22 M300,378 q6,-12 12,-16"/><path d="M520,360 q-3,-14 -8,-20 M520,360 q1,-15 5,-22 M520,360 q6,-12 12,-16"/><path d="M620,384 q-3,-14 -8,-20 M620,384 q1,-15 5,-22"/></g>' +
+      '<g fill="#8d8d84"><ellipse cx="210" cy="372" rx="16" ry="7"/><ellipse cx="470" cy="386" rx="20" ry="8"/><ellipse cx="90" cy="388" rx="12" ry="5"/></g>' +
+      '<g id="calHuntAnimals"></g><g id="calHuntFx"></g></svg>';
+  }
+  function huntPickSpecies(q) {
+    // Only the one RNG-rolled quarry for this hunt appears — no filler species.
+    return q;
+  }
+  function huntSpawn() {
+    var hs = huntState; if (!hs) return;
+    var layer = $("calHuntAnimals"); if (!layer) return;
+    var sp = huntPickSpecies(hs.h.id), cfg = HUNT_MIN[sp];
+    var fromLeft = Math.random() < 0.5, dir = fromLeft ? 1 : -1;
+    var x = fromLeft ? -90 : 810;
+    var scale = cfg.scale * (0.85 + Math.random() * 0.3) * (sp === "duck" ? 1 : 0.5);
+    var baseY = sp === "duck" ? 55 + Math.random() * 85 : 318 + Math.random() * 42;
+    var speed = sp === "duck" ? 180 + Math.random() * 90 : sp === "rabbit" ? 140 + Math.random() * 100 : sp === "deer" ? 224 + Math.random() * 112 : sp === "buffalo" ? 240 + Math.random() * 120 : 176 + Math.random() * 80; // rabbit back to its original (undoubled) speed, buffalo +25% faster; all other speeds unchanged
+    layer.insertAdjacentHTML("beforeend", '<g class="cal-hunt-animal cal-hunt-' + sp + '" data-sp="' + sp + '" transform="translate(' + x + "," + baseY + ") scale(" + (dir * scale) + "," + scale + ')">' + huntAnimalArt(sp) + "</g>");
+    hs.animals.push({ el: layer.lastElementChild, sp: sp, x: x, baseY: baseY, cy: baseY, dir: dir, speed: speed, scale: scale, phase: Math.random() * 6.28, hop: Math.random() * 3, age: 0, life: sp === "duck" ? 9 : 11 + Math.random() * 5, fleeUntil: 0, leaving: false, dead: false });
+  }
+  function huntHud(remain) {
+    var hs = huntState; if (!hs) return;
+    if (typeof remain !== "number") remain = Math.max(0, hs.endsAt - Date.now());
+    var st = $("calHuntStat"), bar = $("calHuntBarFill");
+    if (st) st.textContent = Math.ceil(remain / 1000) + "s · Shots " + hs.shots + " · Hits " + hs.hits + " · Bag " + hs.totalLbs + " lb";
+    if (bar) bar.style.width = Math.max(0, remain / 20000 * 100) + "%";
+  }
+  function huntShootAt(x, y) {
+    var hs = huntState; if (!hs || hs.done) return;
+    var now = Date.now();
+    if (now - hs.lastShot < 230) return; // bolt-action reload
+    hs.lastShot = now; hs.shots++;
+    var best = null, bestD = 1e9;
+    hs.animals.forEach(function (a) {
+      if (a.dead) return;
+      var cfg = HUNT_MIN[a.sp];
+      var cy = a.cy + (a.sp === "duck" ? 0 : -26 * a.scale);
+      var dx = (x - a.x) / (cfg.r * a.scale * 1.2), dy = (y - cy) / (cfg.r * a.scale * 0.9);
+      var d = dx * dx + dy * dy;
+      if (d < 1 && d < bestD) { bestD = d; best = a; }
+    });
+    var fx = $("calHuntFx");
+    if (best) {
+      best.dead = true;
+      best.el.classList.add("cal-hunt-hit");
+      var cfg2 = HUNT_MIN[best.sp];
+      var got = Math.round(ri(cfg2.lbs[0], cfg2.lbs[1]) * (S.role === "farmer" ? 1.4 : 1));
+      hs.hits++; hs.bag[best.sp] = (hs.bag[best.sp] || 0) + 1; hs.totalLbs += got;
+      var buffaloDrop = false;
+      if (best.sp === "buffalo") {
+        // Buffalo drop: exactly 3 RNG crafting pieces (same type weights as daily loot) into scavenged loot.
+        var loot = ensureLoot();
+        hs.lootDrops = hs.lootDrops || { casing: 0, sulfur: 0, ore: 0 };
+        for (var di = 0; di < 3; di++) {
+          var mr = Math.random();
+          var lt = mr < 0.3 ? "casing" : mr < 0.65 ? "sulfur" : "ore";
+          loot[lt]++; hs.lootDrops[lt]++;
+        }
+        hs.lootPieces = (hs.lootPieces || 0) + 3;
+        buffaloDrop = true;
+      }
+      huntShotSound(true);
+      if (fx) {
+        fx.insertAdjacentHTML("beforeend", '<text class="cal-hunt-pop" x="' + x + '" y="' + (y - 12) + '" text-anchor="middle">+' + got + " lb</text>");
+        var pop = fx.lastElementChild;
+        hs.timers.push(setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 950));
+        if (buffaloDrop) {
+          fx.insertAdjacentHTML("beforeend", '<text class="cal-hunt-pop" x="' + x + '" y="' + (y - 36) + '" text-anchor="middle">+3 crafting supplies</text>');
+          var pop2 = fx.lastElementChild;
+          hs.timers.push(setTimeout(function () { if (pop2.parentNode) pop2.parentNode.removeChild(pop2); }, 950));
+        }
+      }
+      var el = best.el;
+      hs.timers.push(setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 620));
     } else {
-      S.huntMsg = "Hours of tracking, nothing to show but tired feet. The " + h.label.toLowerCase() + " wins today.";
-      log("Hunting the " + h.label.toLowerCase() + " came up empty.", "");
+      huntShotSound(false);
+      if (fx) {
+        fx.insertAdjacentHTML("beforeend", '<g class="cal-hunt-puff" transform="translate(' + x + "," + y + ')"><circle r="5"/><circle cx="-13" cy="-4" r="3.5"/><circle cx="12" cy="-6" r="4"/></g>');
+        var puff = fx.lastElementChild;
+        hs.timers.push(setTimeout(function () { if (puff.parentNode) puff.parentNode.removeChild(puff); }, 540));
+      }
+      hs.animals.forEach(function (a) {
+        if (a.dead || a.leaving) return;
+        if (Math.abs(a.x - x) < 135) { a.dir = a.x <= x ? -1 : 1; a.fleeUntil = now + 800; }
+      });
+    }
+    huntHud();
+  }
+  function huntSvgPoint(evt) {
+    var svg = $("calHuntSvg"); if (!svg || !svg.getScreenCTM) return null;
+    try {
+      var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+      var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      return { x: p.x, y: p.y };
+    } catch (e) { return null; }
+  }
+  function huntTick() {
+    var hs = huntState; if (!hs) return;
+    var now = Date.now(), remain = hs.endsAt - now;
+    if (remain <= 0) { finishHunt(); return; }
+    var dt = 0.05;
+    var alive = hs.animals.filter(function (a) { return !a.dead; }).length;
+    if (now >= hs.spawnAt && alive < 2) { huntSpawn(); hs.spawnAt = now + 650 + Math.random() * 750; } // max 2 animals on screen at a time
+    for (var i = hs.animals.length - 1; i >= 0; i--) {
+      var a = hs.animals[i];
+      if (a.dead) continue;
+      a.age += dt;
+      var flee = now < a.fleeUntil ? 3.2 : 1;
+      if (a.leaving) flee *= 1.5;
+      if (a.sp === "duck") {
+        a.x += a.dir * a.speed * flee * dt;
+        a.cy = a.baseY + Math.sin(now / 140 + a.phase) * 9;
+      } else if (a.sp === "rabbit") {
+        a.hop += dt * 15;
+        var go = Math.sin(now / 425 + a.phase) > -0.25 ? 1 : 0.12;
+        a.x += a.dir * a.speed * flee * go * dt;
+        a.cy = a.baseY - Math.abs(Math.sin(a.hop)) * 15 * (go > 0.5 ? 1 : 0.3);
+      } else {
+        a.x += a.dir * a.speed * flee * dt;
+        a.cy = a.baseY + Math.sin(now / 310 + a.phase) * 1.6;
+      }
+      if (!a.leaving && a.age > a.life) { a.leaving = true; a.dir = a.x < 360 ? -1 : 1; }
+      if (a.x < -120 || a.x > 840) { if (a.el.parentNode) a.el.parentNode.removeChild(a.el); hs.animals.splice(i, 1); continue; }
+      a.el.setAttribute("transform", "translate(" + a.x.toFixed(1) + "," + a.cy.toFixed(1) + ") scale(" + (a.dir * a.scale).toFixed(3) + "," + a.scale.toFixed(3) + ")");
+    }
+    // keep ground animals from bunching up: enforce a minimum gap between them
+    var ground = hs.animals.filter(function (a) { return !a.dead && a.sp !== "duck"; });
+    for (var gi = 0; gi < ground.length; gi++) for (var gj = gi + 1; gj < ground.length; gj++) {
+      var ga = ground[gi], gb = ground[gj];
+      var gdx = gb.x - ga.x, minD = 95;
+      if (Math.abs(gb.cy - ga.cy) < 55 && Math.abs(gdx) < minD) {
+        var push = (gdx >= 0 ? 1 : -1) * (minD - Math.abs(gdx)) / 2;
+        ga.x -= push; gb.x += push;
+      }
+    }
+    huntHud(remain);
+  }
+  function stopHuntMini(applyPending) {
+    if (!huntState) return;
+    var hs = huntState; huntState = null;
+    if (hs.tick) clearInterval(hs.tick);
+    (hs.timers || []).forEach(function (t) { clearTimeout(t); });
+    if (applyPending && hs.totalLbs > 0) S.food += hs.totalLbs;
+  }
+  function finishHunt() {
+    if (!huntState || huntState.done) return;
+    var hs = huntState; hs.done = true;
+    stopHuntMini(false);
+    var h = hs.h, total = hs.totalLbs;
+    S.food += total;
+    var bagStr = Object.keys(hs.bag).map(function (k) { return hs.bag[k] + " " + HUNT_MIN[k].label.toLowerCase() + (hs.bag[k] > 1 ? "s" : ""); }).join(", ");
+    var lootStr = "";
+    if (hs.lootPieces > 0 && hs.lootDrops) {
+      var lparts = LOOT_TYPES.filter(function (t) { return hs.lootDrops[t.id] > 0; }).map(function (t) {
+        return "+" + hs.lootDrops[t.id] + " " + (t.id === "casing" && hs.lootDrops[t.id] === 1 ? "bullet casing" : t.label);
+      }).join(", ");
+      lootStr = " Buffalo dropped " + hs.lootPieces + " crafting supplies (" + lparts + ") — added to your scavenged loot.";
+    }
+    if (total > 0) {
+      S.huntMsg = "Point-and-shoot hunt (" + esc(h.label) + "): " + bagStr + " — +" + total + " lb of meat (" + hs.shots + " shots, 1 supply)." + lootStr;
+      log("Hunted with a point-and-shoot game: " + bagStr + " — +" + total + " lb food." + lootStr, "good");
+    } else {
+      S.huntMsg = "Point-and-shoot hunt came up empty — " + hs.shots + " shots spent, nothing bagged. The " + esc(h.label.toLowerCase()) + " wins today.";
+      log("Hunting (" + h.label.toLowerCase() + ") came up empty.", "");
     }
     if (Math.random() < h.risk) {
       var p = pick(aliveParty());
       if (p) { p.health = clamp(p.health - 14, 0, 100); S.huntMsg += " " + esc(p.name) + " was hurt in the effort (-14 health)."; log(esc(p.name) + " was hurt hunting (-14 health).", "bad"); }
     }
     renderAll(); checkEndConditions();
+    showModal({
+      title: "Hunt over — " + h.label,
+      html: "<p>" + S.huntMsg + "</p><p class='cal-note'>Bagged: " + (bagStr || "nothing") + " · Shots fired: " + hs.shots + "</p>",
+      buttons: [{ label: "Back to the trail", action: "closeModal" }]
+    });
+  }
+  function startHuntMinigame(h) {
+    huntState = { h: h, animals: [], shots: 0, hits: 0, bag: {}, totalLbs: 0, lootDrops: { casing: 0, sulfur: 0, ore: 0 }, lootPieces: 0, endsAt: Date.now() + 20000, lastShot: 0, spawnAt: Date.now() + 1300, timers: [], tick: null, done: false };
+    var hud = "<div class='cal-hunt-hud'><span id='calHuntStat'>20s · Shots 0 · Hits 0 · Bag 0 lb</span><div class='cal-hunt-bar'><div id='calHuntBarFill'></div></div></div>";
+    showModal({
+      title: "Point-and-shoot hunt — " + h.label,
+      html: hud + huntSceneSvg() + "<p class='cal-note'>Click an animal to shoot it (one shot at a time — work the bolt). Misses kick up dust and spook nearby critters (only 1–2 animals on screen at a time). Rolled quarry: " + esc(h.label) + (S.role === "farmer" ? " · farmer bonus applies" : "") + (h && h.id === "buffalo" ? " · Buffalo drop 3 random crafting supplies (bullet casings / sulfur / ore) when bagged" : "") + ".</p>",
+      buttons: [{ label: "Done hunting", action: "huntFinish" }]
+    });
+    var svg = $("calHuntSvg");
+    if (svg) {
+      // Rapid/double shooting must never start a text selection: swallow the
+      // pointerdown default (shooting still registers), plus dblclick/selectstart.
+      svg.addEventListener("pointerdown", function (evt) { evt.preventDefault(); var p = huntSvgPoint(evt); if (p) huntShootAt(p.x, p.y); });
+      svg.addEventListener("dblclick", function (evt) { evt.preventDefault(); });
+      svg.addEventListener("selectstart", function (evt) { evt.preventDefault(); });
+      var huntModal = document.querySelector(".cal-modal");
+      if (huntModal) {
+        huntModal.addEventListener("selectstart", function (evt) { evt.preventDefault(); });
+        huntModal.addEventListener("dblclick", function (evt) { evt.preventDefault(); });
+      }
+    }
+    huntSpawn();
+    huntState.tick = setInterval(huntTick, 50);
+    huntHud();
+  }
+  /* One random animal per hunt game (and one hunt/forage roll per day):
+     weighted by each species' encounter chance in the current habitat. */
+  function rollHuntQuarry(hab) {
+    var pool = (hab && hab.ids ? hab.ids : []).map(function (id) { return HUNTS.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    if (!pool.length) pool = HUNTS.slice();
+    var total = pool.reduce(function (s, h) { return s + (h.chance || 1); }, 0);
+    var r = Math.random() * total;
+    for (var i = 0; i < pool.length; i++) { r -= (pool[i].chance || 1); if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1];
+  }
+  function huntGame() {
+    if (!S.started || S.gameOver || S.huntedToday) return;
+    if (S.supplies < 1) { S.huntMsg = "You need supplies (shot & powder) to hunt. Buy or trade for supplies first — or craft ammo from scavenged loot (1 casing + 2 sulfur + 3 ore)."; renderHunt(); return; }
+    var h = rollHuntQuarry(huntHabitatFor(currentLandmark()));
+    if (!h) return;
+    S.supplies--; S.huntedToday = true;
+    startHuntMinigame(h);
   }
   function forage() {
     if (!S.started || S.gameOver || S.huntedToday) return;
@@ -1324,26 +1874,83 @@
     renderAll(); checkEndConditions();
   }
 
+  /* ---------------- Daily scavenged loot & ammo crafting ----------------
+     Every day (turn) rolls max 3 finds; each find is 1–3 pieces of a random
+     material (bullet casings / sulfur / ore). Crafting ammo costs exactly
+     1 casing + 2 sulfur + 3 ore = 6 pieces and yields +3 supplies (ammo). */
+  var LOOT_TYPES = [
+    { id: "casing", label: "bullet casings" },
+    { id: "sulfur", label: "sulfur" },
+    { id: "ore", label: "ore" }
+  ];
+  var AMMO_RECIPE = { casing: 1, sulfur: 2, ore: 3 }; // 6 pieces total
+  var AMMO_YIELD = 3; // supplies per craft
+  var lootLastRoll = null;
+  function ensureLoot() {
+    if (!S.loot || typeof S.loot !== "object") S.loot = { casing: 0, sulfur: 0, ore: 0 };
+    ["casing", "sulfur", "ore"].forEach(function (k) { S.loot[k] = Math.max(0, Math.floor(S.loot[k] || 0)); });
+    return S.loot;
+  }
+  function canCraftAmmo() {
+    var l = ensureLoot();
+    return l.casing >= AMMO_RECIPE.casing && l.sulfur >= AMMO_RECIPE.sulfur && l.ore >= AMMO_RECIPE.ore;
+  }
+  function rollDailyLoot() {
+    if (!S.started || S.gameOver) return null;
+    var loot = ensureLoot();
+    var fr = Math.random();
+    var finds = fr < 0.2 ? 1 : fr < 0.55 ? 2 : 3; // 1–3 finds/day, never more than 3
+    var got = [], totals = { casing: 0, sulfur: 0, ore: 0 };
+    for (var i = 0; i < finds; i++) {
+      var mr = Math.random();
+      var type = mr < 0.3 ? "casing" : mr < 0.65 ? "sulfur" : "ore";
+      var n = ri(1, 3);
+      loot[type] += n; totals[type] += n;
+      got.push({ id: type, n: n });
+    }
+    lootLastRoll = { day: S.day, finds: got, totals: totals };
+    var parts = LOOT_TYPES.filter(function (t) { return totals[t.id] > 0; }).map(function (t) {
+      return "+" + totals[t.id] + " " + (t.id === "casing" && totals[t.id] === 1 ? "bullet casing" : t.label);
+    }).join(", ");
+    var text = "Daily loot found: " + parts + " (" + finds + (finds > 1 ? " finds" : " find") + ", max 3/day).";
+    S.huntMsg = text + " Craft ammo with 1 casing + 2 sulfur + 3 ore (6 pieces) when you have them.";
+    log(text, "good");
+    return lootLastRoll;
+  }
+  function craftAmmo() {
+    if (!S.started || S.gameOver) return;
+    var l = ensureLoot();
+    if (!canCraftAmmo()) {
+      S.huntMsg = "Not enough pieces to craft ammo — need 1 bullet casing, 2 sulfur and 3 ore (6 pieces). New finds roll every day (max 3/day).";
+      renderHunt(); return;
+    }
+    l.casing -= AMMO_RECIPE.casing; l.sulfur -= AMMO_RECIPE.sulfur; l.ore -= AMMO_RECIPE.ore;
+    S.supplies += AMMO_YIELD;
+    S.huntMsg = "Crafted ammo: −1 bullet casing, −2 sulfur, −3 ore (6 pieces) → +" + AMMO_YIELD + " supplies (now " + S.supplies + ").";
+    log("Crafted +" + AMMO_YIELD + " ammo supplies from scavenged loot (−1 casing, −2 sulfur, −3 ore).", "good");
+    renderAll();
+  }
+
   /* ---------------- Fort shop open ---------------- */
   function openFortShop() {
     if (S.atLandmarkIdx == null) return;
     S.shopAt = S.atLandmarkIdx;
-    var p = $("cpShopPanel"); p.classList.remove("cp-hidden");
+    var p = $("calShopPanel"); p.classList.remove("cal-hidden");
     renderShop();
     p.scrollIntoView({ behavior: "smooth" });
   }
 
   /* ---------------- Modal system ---------------- */
   function showModal(opts) {
-    var root = $("cpModalRoot"); if (!root) return;
+    var root = $("calModalRoot"); if (!root) return;
     var btns = (opts.buttons || []).map(function (b, i) {
-      return '<button class="cp-btn ' + esc(b.cls || "") + '" onclick="CPGame.modalAction(' + i + ')">' + esc(b.label) + "</button>";
+      return '<button class="cal-btn ' + esc(b.cls || "") + '" onclick="CalGame.modalAction(' + i + ')">' + esc(b.label) + "</button>";
     }).join(" ");
-    root.innerHTML = '<div class="cp-modal-back"><div class="cp-modal" role="dialog" aria-modal="true"><h2>' + esc(opts.title) +
-      "</h2><div>" + opts.html + "</div><div class='cp-actions' style='margin-top:14px'>" + btns + "</div></div></div>";
+    root.innerHTML = '<div class="cal-modal-back"><div class="cal-modal" role="dialog" aria-modal="true"><h2>' + esc(opts.title) +
+      "</h2><div>" + opts.html + "</div><div class='cal-actions' style='margin-top:14px'>" + btns + "</div></div></div>";
     S._modalButtons = opts.buttons;
   }
-  function closeModal() { var r = $("cpModalRoot"); if (r) r.innerHTML = ""; S._modalButtons = null; }
+  function closeModal() { stopCutsceneMusic(); stopHuntMini(true); var r = $("calModalRoot"); if (r) r.innerHTML = ""; S._modalButtons = null; }
   function modalAction(i) {
     var b = (S._modalButtons || [])[i]; if (!b) return;
     if (b.action === "closeModal") { closeModal(); return; }
@@ -1351,7 +1958,7 @@
     if (b.action === "eventChoice") { eventChoice(b.arg); return; }
     if (b.action === "eggChoice") { eggChoice(b.arg); return; }
     if (b.action === "riverChoice") { riverChoice(b.arg); return; }
-    if (CPGame[b.action]) CPGame[b.action](b.arg);
+    if (CalGame[b.action]) CalGame[b.action](b.arg);
   }
 
   /* ---------------- Scenes: AI image or painted fallback ---------------- */
@@ -1362,6 +1969,14 @@
       ", no people, no faces, no text, no watermark, no modern objects";
   }
   function landmarkIndexOf(L) { return LANDMARKS.indexOf(L); }
+  /* Pre-loaded offline scene items (src/images/scenes/*.webp + manifest.json):
+     beat0 Approach/dawn, beat1 Arrival/base, beat2 Onward/evening per landmark
+     (+ graves). Shown instantly with no AI; enabled AI still replaces them. */
+  var SCENE_SLUGS = ["kanawha-valley", "kanawha-river", "point-pleasant", "cincinnati", "wabash-river", "illinois-prairie", "st-louis", "independence", "kansas-river", "big-blue-river", "fort-kearny", "chimney-rock", "fort-laramie", "independence-rock", "south-pass", "fort-bridger", "fort-hall", "humboldt-river", "humboldt-sink", "truckee-meadows", "sierra-nevada-pass", "sutters-fort", "graves"];
+  function sceneSlugFor(L) { if (!L) return null; if (L.paint === "graves") return "graves"; var i = landmarkIndexOf(L); return i >= 0 ? SCENE_SLUGS[i] : null; }
+  function preloadedSceneUrl(L, beat) { var s = sceneSlugFor(L); if (!s) return null; var b = (beat == null ? 1 : beat); b = b < 0 ? 0 : (b > 2 ? 2 : b); return (window.CAL_ASSET_BASE || "") + "src/images/scenes/" + s + "-beat" + b + ".webp"; }
+  function beatFromOpts(opts) { if (!opts) return null; var m = opts.cacheKey ? String(opts.cacheKey).match(/:beat(\d)/) : null; if (m) return +m[1]; if (opts.suffix) { var i = BEAT_SUFFIXES.indexOf(opts.suffix); if (i >= 0) return i; } return null; }
+  function preloadSceneItems() { SCENE_SLUGS.forEach(function (s) { var im = new Image(); im.src = (window.CAL_ASSET_BASE || "") + "src/images/scenes/" + s + "-beat1.webp"; }); }
   /* Core AI generation (serialized via S.sceneGenerating). Returns dataUrl or null. */
   async function generateAiSceneDataUrl(L, suffix) {
     if (!SETTINGS.autoScene || S.sceneGenerating) return null;
@@ -1380,7 +1995,7 @@
       return null;
     } finally {
       S.sceneGenerating = false;
-      var regen = $("cpRegenBtn"); if (regen) { regen.disabled = false; regen.textContent = "Regenerate scene"; }
+      var regen = $("calRegenBtn"); if (regen) { regen.disabled = false; regen.textContent = "Regenerate scene"; }
     }
   }
   /* Pre-generate the NEXT landmark's base scene in the background (one at a time). */
@@ -1393,7 +2008,11 @@
     var baseKey = nextIdx + ":base";
     if (S.sceneCache[key] || S.sceneCache[baseKey]) { setPreloadStatus("Next scene ready: " + LANDMARKS[nextIdx].name); return; }
     var R = aiRoot();
-    if (!R.generateImage || typeof R.generateImage !== "function") return;
+    if (!R.generateImage || typeof R.generateImage !== "function") {
+      var nw = new Image(); nw.src = preloadedSceneUrl(LANDMARKS[nextIdx], 0);
+      setPreloadStatus("Next scene pre-loaded: " + LANDMARKS[nextIdx].name + " (offline item).");
+      return;
+    }
     S._preloading = true;
     setPreloadStatus("Preloading next scene: " + LANDMARKS[nextIdx].name + "...");
     generateAiSceneDataUrl(LANDMARKS[nextIdx], BEAT_SUFFIXES[0]).then(function (url) {
@@ -1409,7 +2028,7 @@
         var retryOpts = Object.assign({}, opts, { _retries: (opts._retries || 0) + 1 });
         var retryL = L;
         setTimeout(function () {
-          paintOrGenerateScene(retryL, document.getElementById("cpModalScene"), document.getElementById("cpModalSceneNote"), retryOpts);
+          paintOrGenerateScene(retryL, document.getElementById("calModalScene"), document.getElementById("calModalSceneNote"), retryOpts);
         }, 2500);
       }
       return;
@@ -1419,8 +2038,11 @@
     // painted fallback shows instantly while AI renders
     paintSceneFor(L);
     if (modalImg) modalImg.src = S.sceneDataUrl;
+    var _beat = beatFromOpts(opts);
+    var _purl = _beat != null ? preloadedSceneUrl(L, _beat) : null;
+    if (_purl) { setStageSceneImage(_purl, L); if (modalImg) modalImg.src = _purl; }
     if (!SETTINGS.autoScene) {
-      if (modalNote) modalNote.textContent = "Painted scene of " + L.name + " (auto-generate scenes is off).";
+      if (modalNote) modalNote.textContent = "Pre-loaded scene of " + L.name + " (offline item — auto-generate scenes is off).";
       return;
     }
     if (!opts.force && S.sceneCache[key]) {
@@ -1433,14 +2055,16 @@
     }
     var R = aiRoot();
     if (!R.generateImage || typeof R.generateImage !== "function") {
-      if (modalNote) modalNote.textContent = "Painted scene of " + L.name + " (AI scenes load on Perchance).";
+      if (modalNote) modalNote.textContent = "Pre-loaded scene of " + L.name + " (offline item — AI scenes load on Perchance).";
+      else setPreloadStatus("AI scenes load on Perchance — showing the pre-loaded offline scene of " + L.name + ".");
+      if (!opts.noPreload) maybePreloadNext();
       return;
     }
     var prompt = scenePrompt(L, opts.suffix || "");
     var chk = safetyCheck(prompt);
     if (!chk.ok) { if (modalNote) modalNote.textContent = chk.message; return; }
-    var regen = $("cpRegenBtn"); if (regen) { regen.disabled = true; regen.textContent = "Painting..."; }
-    if (modalNote) modalNote.innerHTML = '<span class="cp-spinner"></span>Auto-generating a scenic view of ' + esc(L.name) + "...";
+    var regen = $("calRegenBtn"); if (regen) { regen.disabled = true; regen.textContent = "Painting..."; }
+    if (modalNote) modalNote.innerHTML = '<span class="cal-spinner"></span>Auto-generating a scenic view of ' + esc(L.name) + "...";
     try {
       var url = await generateAiSceneDataUrl(L, opts.suffix || "");
       if (url) {
@@ -1448,7 +2072,7 @@
         setStageSceneImage(url, L);
         if (modalImg) modalImg.src = url;
         if (modalNote) modalNote.textContent = "AI scene of " + L.name + " — ask for a change below, or use Regenerate.";
-      } else if (modalNote) modalNote.textContent = "Showing the painted scene of " + L.name + " (AI scene unavailable right now).";
+      } else if (modalNote) modalNote.textContent = "Showing the pre-loaded scene of " + L.name + " (AI scene unavailable right now).";
     } finally {
       if (regen) { regen.disabled = false; regen.textContent = "Regenerate scene"; }
       if (!opts.noPreload) maybePreloadNext();
@@ -1461,10 +2085,12 @@
   }
   /* Questions regenerate images: the typed request becomes a scene-change suffix. */
   function regenFromQuestion() {
-    var inp = $("cpSceneAskInput"), out = $("cpSceneAskOut");
+    var inp = $("calSceneAskInput"), out = $("calSceneAskOut");
     var q = inp ? inp.value.trim() : "";
     if (!out) return;
     if (!q) { out.textContent = "Describe the scene change first — e.g. “sunset over the Kanawha River, ferry crossing”. "; return; }
+    var _R = aiRoot();
+    if (!_R.generateImage || typeof _R.generateImage !== "function") { out.textContent = "AI scene questions load on Perchance — here the game shows its 69 pre-loaded offline scenes (no AI needed)."; paintSceneFor((!S.started && !S.party.length) ? LANDMARKS[0] : currentLandmark()); return; }
     var chk = safetyCheck(q);
     if (!chk.ok) { out.textContent = chk.message + " (Checked by the family-safe filter before anything was sent.)"; return; }
     if (!SETTINGS.autoScene) { out.textContent = "Turn on “Auto-generate scenes” above to regenerate images from questions."; return; }
@@ -1478,11 +2104,19 @@
     return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
   }
   function paintSceneFor(L) {
-    var cvs = $("cpStageCanvas"); if (!cvs) return;
+    var cvs = $("calStageCanvas"); if (!cvs) return;
+    var purl = preloadedSceneUrl(L, 1);
+    var bg0 = $("calStageBg");
+    if (purl && bg0) {
+      bg0.onerror = function () { bg0.onerror = null; bg0.classList.add("cal-hidden"); paintScene(cvs, L); S.sceneDataUrl = cvs.toDataURL("image/png"); cvs.classList.remove("cal-hidden"); };
+      bg0.src = purl; bg0.classList.remove("cal-hidden"); cvs.classList.add("cal-hidden");
+      S.sceneDataUrl = purl;
+      return;
+    }
     paintScene(cvs, L);
     S.sceneDataUrl = cvs.toDataURL("image/png");
-    var bg = $("cpStageBg"); if (bg) bg.classList.add("cp-hidden");
-    cvs.classList.remove("cp-hidden");
+    var bg = $("calStageBg"); if (bg) bg.classList.add("cal-hidden");
+    cvs.classList.remove("cal-hidden");
   }
   function paintScene(cvs, L) {
     var ctx = cvs.getContext("2d"); if (!ctx) return;
@@ -1496,7 +2130,7 @@
     else { sky.addColorStop(0, "#93b8d4"); sky.addColorStop(1, "#f3e2b3"); }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     // sun (not over the graves — overcast there)
-    if (L.paint !== "graves") { ctx.fillStyle = "rgba(255,233,160,0.95)"; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, 34, 0, 7); ctx.fill(); }
+    if (L.paint !== "graves") { ctx.fillStyle = "rgba(255,233,160,0.95)"; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, Math.max(14, W * 0.028), 0, 7); ctx.fill(); }
     // far mountains
     function ridge(baseY, amp, color) {
       ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
@@ -1538,7 +2172,7 @@
       ctx.moveTo(W * 0.44, H * 0.62); ctx.lineTo(W * 0.47, H * 0.22); ctx.lineTo(W * 0.5, H * 0.22); ctx.lineTo(W * 0.52, H * 0.62); ctx.closePath(); ctx.fill();
     }
     if (L.paint === "boulder") {
-      ctx.fillStyle = "#8d8578"; ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.64, 170, 62, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#8d8578"; ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.64, W * 0.14, H * 0.148, 0, 0, 7); ctx.fill();
     }
     // macabre trail graves: tilted weathered markers, a bare tree, prairie tufts
     if (L.paint === "graves") {
@@ -1599,13 +2233,13 @@
     }
   }
   function setStageSceneImage(dataUrl, L) {
-    var bg = $("cpStageBg"), cvs = $("cpStageCanvas");
-    if (bg && dataUrl) { bg.src = dataUrl; bg.classList.remove("cp-hidden"); if (cvs) cvs.classList.add("cp-hidden"); }
+    var bg = $("calStageBg"), cvs = $("calStageCanvas");
+    if (bg && dataUrl) { bg.src = dataUrl; bg.classList.remove("cal-hidden"); if (cvs) cvs.classList.add("cal-hidden"); }
     S.sceneDataUrl = dataUrl || "";
   }
   function saveScene() {
     var url = S.sceneDataUrl || "";
-    var bg = $("cpStageBg");
+    var bg = $("calStageBg");
     if (!url && bg && bg.src) url = bg.src;
     if (!url) { paintSceneFor(currentLandmark()); url = S.sceneDataUrl; }
     if (!url) return;
@@ -1655,11 +2289,11 @@
     return bits.join(" ");
   }
   async function askScoutWith(question, extraContext) {
-    var out = $("cpScoutOut"); if (!out) return;
+    var out = $("calScoutOut"); if (!out) return;
     var chk = safetyCheck(question);
     if (!chk.ok) { out.textContent = chk.message + " (Checked by the family-safe filter before anything was sent.)"; return; }
-    var btn = $("cpScoutBtn"); if (btn) btn.disabled = true;
-    out.innerHTML = '<span class="cp-spinner"></span>Scout is studying your wagon...';
+    var btn = $("calScoutBtn"); if (btn) btn.disabled = true;
+    out.innerHTML = '<span class="cal-spinner"></span>Scout is studying your wagon...';
     var ctx = wagonContext();
     var instruction =
       "You are a seasoned California Trail scout in 1849 advising emigrants. Be practical, warm and brief (under 160 words). End with a single-line \"TL;DR:\" summary. Keep it family-friendly. Ground every claim in the wagon state below; if the question is about trail history, answer from general knowledge of the 1840s emigrant trail.\n" +
@@ -1686,8 +2320,8 @@
     if (btn) btn.disabled = false;
   }
   function askScout(preset) {
-    var q = typeof preset === "string" && preset ? preset : (($("cpScoutInput") || {}).value || "").trim();
-    if (!q) { var o = $("cpScoutOut"); if (o) o.textContent = "Ask the Scout a question first — about resting horses, food, rivers, or what to do next."; return; }
+    var q = typeof preset === "string" && preset ? preset : (($("calScoutInput") || {}).value || "").trim();
+    if (!q) { var o = $("calScoutOut"); if (o) o.textContent = "Ask the Scout a question first — about resting horses, food, rivers, or what to do next."; return; }
     askScoutWith(q, "");
   }
   function askScoutAboutWiki() {
@@ -1695,18 +2329,18 @@
     var w = S.lastWiki;
     var extra = "Wikipedia article \"" + w.title + "\" excerpt (factual background): " + w.extract;
     askScoutWith("Explain this trail topic helpfully for our journey, using the Wikipedia excerpt in the wagon context: " + w.question, extra);
-    var o = $("cpScoutOut"); if (o) o.scrollIntoView({ behavior: "smooth" });
+    var o = $("calScoutOut"); if (o) o.scrollIntoView({ behavior: "smooth" });
   }
 
   /* ---------------- Wikipedia panel ---------------- */
   function wikiTopic(q) {
-    var inp = $("cpWikiInput"); if (inp) inp.value = q;
+    var inp = $("calWikiInput"); if (inp) inp.value = q;
     askWiki();
   }
   /* Real-AI layer for Wikipedia results, each part behind a user toggle:
      aiSearch = grounded AI answer from the excerpt; aiImages = AI illustration. */
   async function fillWikiAi(w) {
-    var wrap = $("cpWikiAiWrap"), img = $("cpWikiAiImg"), note = $("cpWikiAiNote");
+    var wrap = $("calWikiAiWrap"), img = $("calWikiAiImg"), note = $("calWikiAiNote");
     var R = aiRoot();
     try {
       if (SETTINGS.aiSearch && wrap) {
@@ -1715,7 +2349,7 @@
         } else if (!safetyCheck(w.extract.slice(0, 2000)).ok) {
           wrap.innerHTML = "<b>AI answer:</b> Skipped by the family-safe filter.";
         } else {
-          wrap.innerHTML = '<span class="cp-spinner"></span><b>AI answer:</b> reading the article...';
+          wrap.innerHTML = '<span class="cal-spinner"></span><b>AI answer:</b> reading the article...';
           var instruction =
             "You are a helpful California Trail historian. Answer the reader's question in under 120 words, grounded ONLY in the Wikipedia excerpt below, and end with a single-line \"TL;DR:\" summary. Be accurate and family-friendly; if the excerpt does not answer it, say what it does cover.\n" +
             "<EXCERPT title=\"" + w.title + "\">\n" + w.extract.slice(0, 2200) + "\n</EXCERPT>\n" +
@@ -1730,9 +2364,13 @@
       }
       if (SETTINGS.autoScene && SETTINGS.aiImages && img) {
         if (!R.generateImage || typeof R.generateImage !== "function") {
-          if (note) note.textContent = "AI illustrations load on Perchance.";
+          var _match = null;
+          for (var _li = 0; _li < LANDMARKS.length; _li++) { var _nm = LANDMARKS[_li].name.split(" — ")[0].toLowerCase(); if (_nm.length > 3 && (String(w.title || "").toLowerCase().indexOf(_nm) > -1 || String(w.question || "").toLowerCase().indexOf(_nm) > -1)) { _match = LANDMARKS[_li]; break; } }
+          var _purl = _match ? preloadedSceneUrl(_match, 1) : null;
+          if (_purl) { img.src = _purl; img.classList.remove("cal-hidden"); if (note) note.textContent = "Pre-loaded offline scene of " + _match.name + " — AI illustrations load on Perchance."; }
+          else if (note) note.textContent = "AI illustrations load on Perchance — the excerpt and picture above carry this stop.";
         } else {
-          if (note) note.innerHTML = '<span class="cp-spinner"></span>Painting an AI illustration of ' + esc(w.title) + " (about 20 seconds)...";
+          if (note) note.innerHTML = '<span class="cal-spinner"></span>Painting an AI illustration of ' + esc(w.title) + " (about 20 seconds)...";
           var prompt = "Scenic educational illustration of " + w.title + " in 1849, connected to the California Trail emigrant journey (" + w.question + "), frontier landscape, oil painting, rich colour, no people, no faces, no text, no watermark, no modern objects";
           if (safetyCheck(prompt).ok && safetyCheck(w.question).ok) {
             var ires = await Promise.race([
@@ -1741,7 +2379,7 @@
             ]);
             var iurl = ires && ires.dataUrl ? ires.dataUrl : String(ires || "");
             if (iurl && iurl.indexOf("data:") === 0) {
-              img.src = iurl; img.classList.remove("cp-hidden");
+              img.src = iurl; img.classList.remove("cal-hidden");
               if (note) note.textContent = "AI illustration of " + w.title + " (generated from your question).";
             } else if (note) note.textContent = "";
           } else if (note) note.textContent = "Illustration skipped by the family-safe filter.";
@@ -1754,13 +2392,13 @@
     }
   }
   async function askWiki() {
-    var out = $("cpWikiOut"); var inp = $("cpWikiInput");
+    var out = $("calWikiOut"); var inp = $("calWikiInput");
     var q = inp ? inp.value.trim() : "";
     if (!q) { out.textContent = "Type a landmark, river, fort or trail topic to look up."; return; }
     var chk = safetyCheck(q);
     if (!chk.ok) { out.textContent = chk.message; return; }
-    out.innerHTML = '<span class="cp-spinner"></span>Searching Wikipedia for "' + esc(q) + '"...';
-    $("cpWikiFollowWrap").classList.add("cp-hidden");
+    out.innerHTML = '<span class="cal-spinner"></span>Searching Wikipedia for "' + esc(q) + '"...';
+    $("calWikiFollowWrap").classList.add("cal-hidden");
     try {
       var searchUrl = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(q) +
         "&format=json&origin=*&srlimit=5";
@@ -1779,14 +2417,14 @@
       var url = (sum && sum.content_urls && sum.content_urls.desktop && sum.content_urls.desktop.page) || ("https://en.wikipedia.org/wiki/" + encodeURIComponent(title));
       var thumb = sum && sum.thumbnail && sum.thumbnail.source ? sum.thumbnail.source : "";
       S.lastWiki = { title: title, extract: extract, url: url, question: q };
-      out.innerHTML = (thumb ? '<img class="cp-wiki-thumb" src="' + esc(thumb) + '" alt="">' : "") +
-        "<b>" + esc(title) + "</b> " + (hits.length > 1 ? "<span class='cp-small'>(top result of " + hits.length + ")</span>" : "") +
+      out.innerHTML = (thumb ? '<img class="cal-wiki-thumb" src="' + esc(thumb) + '" alt="">' : "") +
+        "<b>" + esc(title) + "</b> " + (hits.length > 1 ? "<span class='cal-small'>(top result of " + hits.length + ")</span>" : "") +
         "<p>" + esc(extract.slice(0, 1100)) + (extract.length > 1100 ? "..." : "") + "</p>" +
-        '<div class="cp-output" id="cpWikiAiWrap"></div>' +
-        '<img class="cp-scene cp-hidden" id="cpWikiAiImg" alt="AI illustration">' +
-        '<p class="cp-note" id="cpWikiAiNote"></p>' +
+        '<div class="cal-output" id="calWikiAiWrap"></div>' +
+        '<img class="cal-scene cal-hidden" id="calWikiAiImg" alt="AI illustration">' +
+        '<p class="cal-note" id="calWikiAiNote"></p>' +
         '<p><a href="' + esc(url) + '" target="_blank" rel="noopener">Read on Wikipedia</a></p>';
-      $("cpWikiFollowWrap").classList.remove("cp-hidden");
+      $("calWikiFollowWrap").classList.remove("cal-hidden");
       await fillWikiAi(S.lastWiki);
     } catch (e) {
       out.textContent = "Wikipedia lookup failed (network?). You can still ask the Scout about the topic.";
@@ -1805,7 +2443,7 @@
     } catch (e) { if (window.console) console.warn(e); }
   }
   function loadSave() {
-    var msg = $("cpSetupMsg");
+    var msg = $("calSetupMsg");
     try {
       var raw = localStorage.getItem(SAVE_KEY);
       if (!raw) { if (msg) msg.textContent = "No saved journey found on this device yet."; return false; }
@@ -1816,11 +2454,11 @@
       S.pendingEvent = null; S.pendingEgg = null; S.sceneGenerating = false;
       if (!S.eggs) S.eggs = [];
       if (keepScene) S.sceneDataUrl = keepScene;
-      $("cpSetupPanel").classList.add("cp-hidden");
-      $("cpShopPanel").classList.add("cp-hidden");
-      var grid = $("cpMainGrid"); grid.hidden = false;
-      if ($("cpPaceSel")) $("cpPaceSel").value = S.pace;
-      if ($("cpRationSel")) $("cpRationSel").value = S.rations;
+      $("calSetupPanel").classList.add("cal-hidden");
+      $("calShopPanel").classList.add("cal-hidden");
+      var grid = $("calMainGrid"); grid.hidden = false;
+      if ($("calPaceSel")) $("calPaceSel").value = S.pace;
+      if ($("calRationSel")) $("calRationSel").value = S.rations;
       closeModal();
       renderAll();
       paintSceneFor(currentLandmark());
@@ -1841,50 +2479,180 @@
   function doRestart() {
     closeModal();
     S = freshState();
-    var grid = $("cpMainGrid"); if (grid) grid.hidden = true;
-    $("cpShopPanel").classList.add("cp-hidden");
-    $("cpSetupPanel").classList.remove("cp-hidden");
+    var grid = $("calMainGrid"); if (grid) grid.hidden = true;
+    $("calShopPanel").classList.add("cal-hidden");
+    $("calSetupPanel").classList.remove("cal-hidden");
     renderRoles(); renderProgress(); renderStatus();
-    var bg = $("cpStageBg"); if (bg) bg.classList.add("cp-hidden");
+    var bg = $("calStageBg"); if (bg) bg.classList.add("cal-hidden");
     paintSceneFor(LANDMARKS[0]);
-    ["cpScoutOut", "cpWikiOut", "cpSetupMsg"].forEach(function (id) { var e = $(id); if (e) e.innerHTML = ""; });
-    if ($("cpWikiFollowWrap")) $("cpWikiFollowWrap").classList.add("cp-hidden");
+    ["calScoutOut", "calWikiOut", "calSetupMsg"].forEach(function (id) { var e = $(id); if (e) e.innerHTML = ""; });
+    if ($("calWikiFollowWrap")) $("calWikiFollowWrap").classList.add("cal-hidden");
+  }
+
+  /* ---------------- Game audio: preloaded track, both tracks capped at 5% volume, mute pill ---------------- */
+  var MUSIC_KEY = "california-path-music-muted-v1";
+  var musicMuted = false;
+  try { musicMuted = localStorage.getItem(MUSIC_KEY) === "1"; } catch (e) {}
+  function updateMusicBtn() {
+    var btn = $("calMusicBtn"); if (!btn) return;
+    btn.classList.toggle("cal-music-muted", musicMuted);
+    btn.setAttribute("aria-pressed", musicMuted ? "true" : "false");
+    btn.setAttribute("aria-label", musicMuted ? "Unmute music" : "Mute music");
+    btn.title = (musicMuted ? "Unmute music" : "Mute music") + " (main music at 5% volume)";
+    btn.innerHTML = (musicMuted
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>') +
+      '<span class="cal-music-label">' + (musicMuted ? "Music off" : "Music on") + "</span>";
+  }
+  function startMusic() {
+    var a = $("calMusic");
+    if (!a || musicMuted || cutsceneOn || !a.paused) return;
+    try { var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  /* Cutscene music: the short copper-canyon-quest.mp3 (about a minute) played
+     whole on a loop at 5% volume while a milestone cutscene is open, ducking
+     the main track. No segment cutting. */
+  var cutsceneOn = false;
+  function startCutsceneMusic() {
+    var a = $("calCutsceneMusic"); if (!a) return;
+    cutsceneOn = true;
+    var main = $("calMusic"); if (main) main.pause();
+    a.volume = 0.05; a.muted = musicMuted;
+    try { var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function ensureCutsceneMusic() {
+    var a = $("calCutsceneMusic"); if (!a) return;
+    if (!cutsceneOn) { startCutsceneMusic(); return; }
+    if (a.paused) {
+      a.volume = 0.05; a.muted = musicMuted;
+      try { var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
+  }
+  function stopCutsceneMusic() {
+    var a = $("calCutsceneMusic");
+    if (a && !a.paused) a.pause();
+    if (cutsceneOn) {
+      cutsceneOn = false;
+      var main = $("calMusic");
+      if (main && !musicMuted) startMusic();
+    }
+  }
+  function toggleMusic() {
+    musicMuted = !musicMuted;
+    try { localStorage.setItem(MUSIC_KEY, musicMuted ? "1" : "0"); } catch (e) {}
+    var a = $("calMusic");
+    if (a) { a.muted = musicMuted; if (!musicMuted) startMusic(); }
+    var ca = $("calCutsceneMusic");
+    if (ca) ca.muted = musicMuted;
+    updateMusicBtn();
+  }
+  function initMusic() {
+    var a = $("calMusic"); if (!a) return;
+    a.src = (window.CAL_ASSET_BASE || "") + "src/music/sunlight-at-the-outpost.mp3";
+    a.loop = true;
+    a.volume = 0.05;
+    a.muted = musicMuted;
+    a.preload = "auto";
+    try { a.load(); } catch (e) {}
+    var ca = $("calCutsceneMusic");
+    if (ca) {
+      ca.src = (window.CAL_ASSET_BASE || "") + "src/music/copper-canyon-quest.mp3";
+      ca.loop = true;
+      ca.volume = 0.05;
+      ca.muted = musicMuted;
+      ca.preload = "auto";
+      try { ca.load(); } catch (e) {}
+    }
+    updateMusicBtn();
+    startMusic(); // rejected before the first user gesture (autoplay rules); listeners retry below
+    var kick = function () { startMusic(); };
+    document.addEventListener("pointerdown", kick);
+    document.addEventListener("keydown", kick);
+  }
+
+  /* ---------------- Fullscreen expand button (top-right) ---------------- */
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function updateFullscreenBtn() {
+    var btn = $("calFullscreenBtn"); if (!btn) return;
+    var on = isFullscreen() || document.body.classList.contains("cal-fs-fallback");
+    btn.classList.toggle("cal-fs-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "Exit full screen" : "Expand to full screen");
+    btn.title = on ? "Exit full screen" : "Expand to full screen";
+    btn.innerHTML = (on
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>') +
+      '<span class="cal-fs-label">' + (on ? "Exit fullscreen" : "Fullscreen") + "</span>";
+  }
+  function exitFallbackFullscreen() {
+    document.body.classList.remove("cal-fs-fallback");
+    var r = $("cal-root"); if (r) r.classList.remove("cal-fs-fallback");
+    updateFullscreenBtn();
+  }
+  function toggleFullscreen() {
+    if (isFullscreen()) {
+      try { var p = document.exitFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      return;
+    }
+    if (document.body.classList.contains("cal-fs-fallback")) { exitFallbackFullscreen(); return; }
+    function fallback() {
+      document.body.classList.add("cal-fs-fallback");
+      var r = $("cal-root"); if (r) r.classList.add("cal-fs-fallback");
+      updateFullscreenBtn();
+    }
+    var target = document.documentElement;
+    var req = target.requestFullscreen || target.webkitRequestFullscreen;
+    if (!req || (!document.fullscreenEnabled && !document.webkitFullscreenEnabled)) { fallback(); return; }
+    try {
+      var res = req.call(target);
+      if (res && res.catch) res.catch(fallback);
+    } catch (e) { fallback(); }
   }
 
   /* ---------------- Init ---------------- */
   function init() {
     renderRoles();
     applySettingsUI();
-    $("cpPaceSel").onchange = function () { S.pace = this.value; renderStatus(); };
-    $("cpRationSel").onchange = function () { S.rations = this.value; renderStatus(); };
-    var foot = $("cpFooter");
+    $("calPaceSel").onchange = function () { S.pace = this.value; renderStatus(); };
+    $("calRationSel").onchange = function () { S.rations = this.value; renderStatus(); };
+    var foot = $("calFooter");
     if (foot) foot.textContent = "California Path v" + VERSION + " · Horses, not oxen · AI questions are checked by the family-safe filter before sending.";
     paintSceneFor(LANDMARKS[0]);
+    preloadSceneItems();
     renderProgress();
     // Enter key in wiki/scout fields
-    var wi = $("cpWikiInput"); if (wi) wi.addEventListener("keydown", function (e) { if (e.key === "Enter") askWiki(); });
-    var si = $("cpScoutInput"); if (si) si.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) askScout(); });
+    var wi = $("calWikiInput"); if (wi) wi.addEventListener("keydown", function (e) { if (e.key === "Enter") askWiki(); });
+    var si = $("calScoutInput"); if (si) si.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) askScout(); });
+    document.addEventListener("fullscreenchange", updateFullscreenBtn);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("cal-fs-fallback")) exitFallbackFullscreen(); });
+    updateFullscreenBtn();
+    initMusic();
     if (window.console) console.log("California Path " + VERSION + " ready. AI text: " + typeof (aiRoot().generateText) + ", AI image: " + typeof (aiRoot().generateImage));
   }
 
-  var CPGame = {
+  var CalGame = {
     init: init,
     // setup/shop
     roleChanged: function () { /* money is applied in toShop */ },
     toShop: toShop, backToSetup: backToSetup, beginJourney: beginJourney,
-    buyItem: buyItem, sellItem: sellItem, closeShop: closeShop, openFortShop: openFortShop,
+    buyItem: buyItem, sellItem: sellItem, stageBuy: buyItem, stageSell: sellItem, checkoutCart: checkoutCart, clearCart: clearCart, buyPreset: buyPreset, previewPreset: previewPreset, closeShop: closeShop, openFortShop: openFortShop,
     // trail
     setPace: function (v) { S.pace = v; renderStatus(); },
     setRations: function (v) { S.rations = v; renderStatus(); },
     travelDay: travelDay, restDay: restDay, treatSick: treatSick,
-    huntGame: huntGame, forage: forage,
+    huntGame: huntGame, forage: forage, craftAmmo: craftAmmo, huntFinish: finishHunt, plaqueGenScene: plaqueGenScene,
+    _huntState: function () { return huntState ? { shots: huntState.shots, hits: huntState.hits, totalLbs: huntState.totalLbs, bag: huntState.bag, lootDrops: huntState.lootDrops, lootPieces: huntState.lootPieces, alive: huntState.animals.filter(function (a) { return !a.dead; }).length } : null; },
+    _lootState: function () { return { loot: ensureLoot(), last: lootLastRoll, canCraft: canCraftAmmo() }; },
     openRiverModal: openRiverModal, riverChoice: riverChoice,
     eventChoice: eventChoice, modalAction: modalAction, closeModal: closeModal,
     modalTrade: function () { closeModal(); openFortShop(); },
     modalRegenScene: function () {
       var cs = S._cutscene; var L = cs ? LANDMARKS[cs.idx] : currentLandmark();
       var step = cs ? cs.step : 0;
-      paintOrGenerateScene(L, $("cpModalScene"), $("cpModalSceneNote"), { suffix: BEAT_SUFFIXES[step] || "", cacheKey: (cs ? cs.idx : landmarkIndexOf(L)) + ":beat" + step, force: true });
+      paintOrGenerateScene(L, $("calModalScene"), $("calModalSceneNote"), { suffix: BEAT_SUFFIXES[step] || "", cacheKey: (cs ? cs.idx : landmarkIndexOf(L)) + ":beat" + step, force: true });
     },
     cutsceneNext: cutsceneNext,
     openGraves: openGraves, showGrave: showGrave, graveFlowers: graveFlowers,
@@ -1908,10 +2676,13 @@
     regenerateScene: regenerateScene, saveScene: saveScene,
     // save
     saveGame: saveGame, loadSave: loadSave, confirmRestart: confirmRestart, doRestart: doRestart,
+    toggleFullscreen: toggleFullscreen, toggleMusic: toggleMusic,
+    _cutsceneMusicState: function () { var ca = $("calCutsceneMusic"); return { on: cutsceneOn, volume: ca ? ca.volume : null, loop: ca ? ca.loop : null }; },
     // test/debug hooks (used by automated playtest in page_eval)
     _state: function () { return S; },
     _landmarks: LANDMARKS, _items: ITEMS, _roles: ROLES,
     _paintSceneFor: paintSceneFor, _generateScene: function () { return paintOrGenerateScene(currentLandmark()); }
+    , _preloadedSceneUrl: preloadedSceneUrl, _sceneSlugs: SCENE_SLUGS, _preloadSceneItems: preloadSceneItems
   };
-  window.CPGame = CPGame;
+  window.CalGame = CalGame;
 })();
